@@ -1,0 +1,2911 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TURNIPRO — GESTIONE Turni</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #1a1a2e; --surface: #24243e; --surface2: #2e2e50; --surface3: #383860;
+    --border: #4a4a70; --accent: #7c73ff; --accent2: #ff7096; --accent3: #50f0a8;
+    --accent4: #ffd166; --text: #f0f0ff; --text2: #c0c0e0; --text3: #8888aa;
+    --danger: #ff5580;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; }
+  body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse 60% 40% at 10% 10%, rgba(124,115,255,0.10) 0%, transparent 60%), radial-gradient(ellipse 40% 30% at 90% 80%, rgba(80,240,168,0.06) 0%, transparent 60%); pointer-events: none; z-index: 0; }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 320px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; padding: 28px 0; }
+  .logo { padding: 0 24px 28px; border-bottom: 1px solid var(--border); }
+  .logo-title { font-family: 'DM Serif Display', serif; font-size: 1.8rem; color: var(--text); letter-spacing: -0.5px; }
+  .logo-title span { color: var(--accent); }
+  .logo-sub { font-size: 0.8rem; color: var(--text3); font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+  .nav { padding: 20px 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .nav-btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: none; background: none; color: var(--text2); border-radius: 10px; cursor: pointer; font-family: 'Outfit', sans-serif; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; text-align: left; width: 100%; }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: rgba(124,115,255,0.2); color: var(--accent); }
+  .nav-btn .icon { font-size: 1.1rem; width: 22px; text-align: center; }
+  .nav-section { font-size: 0.75rem; font-family: 'DM Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); padding: 14px 14px 6px; margin-top: 8px; }
+  .main { margin-left: 320px; padding: 28px 32px; min-height: 100vh; position: relative; z-index: 1; width: calc(100% - 320px); box-sizing: border-box; }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .page-title { font-family: 'DM Serif Display', serif; font-size: 2rem; letter-spacing: -0.5px; line-height: 1.1; }
+  .page-title .sub { font-family: 'Outfit', sans-serif; font-size: 0.9rem; color: var(--text2); font-weight: 400; display: block; margin-top: 6px; }
+  .section { display: none; } .section.active { display: block; width: 100%; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
+  .card-title { font-size: 0.85rem; font-family: 'DM Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); margin-bottom: 18px; }
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; position: relative; overflow: hidden; }
+  .stat-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .stat-card.c1::after { background: var(--accent); } .stat-card.c2::after { background: var(--accent2); }
+  .stat-card.c3::after { background: var(--accent3); } .stat-card.c4::after { background: var(--accent4); }
+  .stat-label { font-size: 0.8rem; color: var(--text3); font-family: 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .stat-value { font-family: 'DM Serif Display', serif; font-size: 2.4rem; line-height: 1; }
+  .stat-card.c1 .stat-value { color: var(--accent); } .stat-card.c2 .stat-value { color: var(--accent2); }
+  .stat-card.c3 .stat-value { color: var(--accent3); } .stat-card.c4 .stat-value { color: var(--accent4); }
+  .stat-sub { font-size: 0.82rem; color: var(--text3); margin-top: 6px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 10px; border: none; cursor: pointer; font-family: 'Outfit', sans-serif; font-size: 0.95rem; font-weight: 600; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; } .btn-primary:hover { background: #9088ff; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,115,255,0.4); }
+  .btn-ghost { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); } .btn-ghost:hover { color: var(--text); background: var(--surface3); }
+  .btn-danger { background: rgba(255,85,128,0.15); color: var(--danger); border: 1px solid rgba(255,85,128,0.35); } .btn-danger:hover { background: rgba(255,85,128,0.25); }
+  .btn-sm { padding: 7px 14px; font-size: 0.85rem; border-radius: 8px; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-group label { font-size: 0.82rem; color: var(--text2); font-family: 'DM Mono', monospace; letter-spacing: 0.5px; text-transform: uppercase; }
+  .form-group input, .form-group select { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 11px 14px; font-family: 'Outfit', sans-serif; font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface2); }
+  .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); width: 100%; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; table-layout: auto; }
+  thead tr { background: var(--surface2); }
+  thead th { padding: 13px 16px; text-align: left; font-family: 'DM Mono', monospace; font-size: 0.75rem; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text2); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; } tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 13px 16px; color: var(--text2); vertical-align: middle; }
+  tbody td .name { color: var(--text); font-weight: 600; font-size: 1rem; }
+  .badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .badge-blue { background: rgba(124,115,255,0.2); color: var(--accent); } .badge-green { background: rgba(80,240,168,0.2); color: var(--accent3); }
+  .badge-red { background: rgba(255,85,128,0.2); color: var(--danger); } .badge-yellow { background: rgba(255,209,102,0.2); color: var(--accent4); }
+  .cal-month { font-family: 'DM Serif Display', serif; font-size: 1.7rem; min-width: 200px; text-align: center; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cal-day-name { text-align: center; font-size: 0.78rem; font-family: 'DM Mono', monospace; color: var(--text2); letter-spacing: 1px; text-transform: uppercase; padding: 8px 0; font-weight: 500; }
+  .cal-day { border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 8px; cursor: pointer; transition: all 0.15s; min-height: 120px; overflow: hidden; }
+  .cal-shift-row { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 3px; }
+  .cal-shift-badge { font-size: 0.72rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; white-space: nowrap; font-family: 'DM Mono', monospace; }
+  .cal-shift-name { font-size: 0.75rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80px; font-weight: 500; }
+  .day-num { font-size: 0.95rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .cal-day:hover { border-color: var(--accent); background: var(--surface3); }
+  .cal-day.empty { background: transparent; border-color: transparent; cursor: default; }
+  .cal-day.today { border-color: var(--accent); border-width: 2px; } .cal-day.today .day-num { color: var(--accent); font-weight: 800; }
+  .cal-day.weekend { background: rgba(255,112,150,0.06); }
+  .day-dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px); z-index: 999; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 32px; width: min(560px, 92vw); max-height: 90vh; overflow-y: auto; animation: modalIn 0.25s ease; }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+  .modal-title { font-family: 'DM Serif Display', serif; font-size: 1.5rem; }
+  .modal-close { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 1.4rem; line-height: 1; padding: 6px 10px; border-radius: 8px; }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+  .shift-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+  .shift-item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text2); font-weight: 500; }
+  .shift-dot { width: 12px; height: 12px; border-radius: 4px; }
+  .progress-bar { height: 7px; background: var(--surface3); border-radius: 4px; overflow: hidden; margin-top: 7px; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+  .fill-blue { background: var(--accent); }
+  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); font-size: 0.88rem; cursor: pointer; transition: all 0.15s; font-family: 'Outfit', sans-serif; font-weight: 500; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.shift-M { background: rgba(124,115,255,0.2); border-color: var(--accent); color: var(--accent); }
+  .chip.shift-P { background: rgba(255,209,102,0.2); border-color: var(--accent4); color: var(--accent4); }
+  .chip.shift-N { background: rgba(80,240,168,0.15); border-color: var(--accent3); color: var(--accent3); }
+  .chip.shift-R { background: rgba(255,85,128,0.15); border-color: var(--danger); color: var(--danger); }
+  .chip.shift-F { background: rgba(255,112,150,0.15); border-color: var(--accent2); color: var(--accent2); }
+  .chip.shift-S { background: var(--surface3); border-color: var(--border); color: var(--text3); }
+  .chip.shift-X { background: rgba(170,130,255,0.2); border-color: rgba(170,130,255,0.6); color: #b090ff; }
+  .emp-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .emp-row { display: flex; align-items: center; gap: 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; transition: all 0.15s; flex-wrap: wrap; width: 100%; box-sizing: border-box; }
+  .emp-row:hover { background: var(--surface3); }
+  .avatar { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
+  .emp-info { flex: 1; min-width: 130px; }
+  .emp-name { font-weight: 600; color: var(--text); font-size: 1rem; }
+  .emp-role { font-size: 0.85rem; color: var(--text3); margin-top: 2px; }
+  .emp-hours { font-family: 'DM Mono', monospace; font-size: 0.85rem; color: var(--text2); text-align: right; }
+  .emp-actions { display: flex; gap: 8px; }
+  .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .report-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .report-row:last-child { border-bottom: none; }
+  .report-key { color: var(--text2); font-size: 0.95rem; }
+  .report-val { font-family: 'DM Mono', monospace; font-weight: 600; font-size: 0.95rem; color: var(--text); }
+  .notif { position: fixed; top: 24px; right: 24px; background: var(--surface2); border: 1px solid var(--accent3); color: var(--accent3); padding: 14px 22px; border-radius: 14px; font-size: 0.95rem; font-weight: 600; z-index: 9999; opacity: 0; transform: translateY(-80px); transition: transform 0.3s ease, opacity 0.3s ease; pointer-events: none; max-width: calc(100vw - 48px); }
+  .notif.show { transform: translateY(0); opacity: 1; }
+  .save-indicator { position: fixed; bottom: 20px; right: 20px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 16px; font-size: 0.82rem; font-family: 'DM Mono', monospace; color: var(--text3); z-index: 500; display: flex; align-items: center; gap: 8px; }
+  .save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent3); flex-shrink: 0; }
+  .save-dot.saving { background: var(--accent4); animation: blink 0.8s infinite; }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+  .export-bar { display: flex; gap: 12px; align-items: center; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .hamburger { display: none; position: fixed; top: 14px; left: 14px; z-index: 200; background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 46px; height: 46px; border-radius: 12px; font-size: 1.3rem; cursor: pointer; align-items: center; justify-content: center; }
+  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99; }
+  .sidebar-overlay.open { display: block; }
+  /* ===== TABLET (max 1100px) ===== */
+  @media (max-width: 1100px) {
+    .sidebar { width: 260px; }
+    .main { margin-left: 260px; width: calc(100% - 260px); padding: 20px 24px; }
+    .page-title { font-size: 1.7rem; }
+    html { font-size: 15px; }
+  }
+  @media (min-width: 1400px) {
+    .main { padding: 32px 48px; }
+  }
+
+  /* ===== MOBILE (max 768px) ===== */
+  @media (max-width: 768px) {
+    html { font-size: 13px; }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+
+    /* SIDEBAR */
+    .hamburger { display: flex !important; top: 10px; left: 10px; width: 46px; height: 46px; }
+    .sidebar { transform: translateX(-100%); transition: transform 0.3s ease; width: 85vw; max-width: 300px; z-index: 150; }
+    .sidebar.open { transform: translateX(0); }
+    .nav-btn { font-size: 0.88rem; padding: 11px 12px; }
+
+    /* MAIN */
+    .main { margin-left: 0 !important; width: 100% !important; padding: 12px; padding-top: 66px; box-sizing: border-box; }
+
+    /* HEADER */
+    .page-header { flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+    .page-title { font-size: 1.3rem; }
+    .page-title .sub { font-size: 0.78rem; }
+    .export-bar { flex-wrap: wrap; gap: 6px; width: 100%; }
+    .btn { padding: 12px 18px; font-size: 0.85rem; min-height: 44px; }
+    .btn-sm { padding: 8px 12px; font-size: 0.8rem; }
+
+    /* STATS */
+    .stats-row { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .stat-card { padding: 12px; }
+    .stat-value { font-size: 1.5rem; }
+    .stat-label { font-size: 0.68rem; }
+
+    /* CARDS */
+    .card { padding: 14px; border-radius: 12px; margin-bottom: 12px; }
+    .card-title { font-size: 0.72rem; margin-bottom: 10px; }
+
+    /* TABELLE - scroll orizzontale */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; }
+    table { font-size: 0.8rem; min-width: 480px; }
+    thead th { padding: 9px 10px; font-size: 0.65rem; white-space: nowrap; }
+    tbody td { padding: 9px 10px; white-space: nowrap; }
+    tbody td .name { font-size: 0.85rem; }
+
+    /* CALENDARIO - compatto verticale */
+    .cal-grid { gap: 2px; }
+    .cal-day { min-height: 0; height: auto; padding: 4px 2px; border-radius: 6px; }
+    .cal-day-name { font-size: 0.58rem; padding: 4px 0; letter-spacing: 0; }
+    .day-num { font-size: 0.75rem; margin-bottom: 2px; font-weight: 700; }
+    .cal-shift-row { gap: 1px; margin-top: 1px; }
+    .cal-shift-badge { font-size: 0.55rem; padding: 1px 3px; border-radius: 3px; }
+    .cal-shift-name { font-size: 0.5rem !important; max-width: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cal-month { font-size: 1rem; min-width: 110px; }
+    .shift-legend { gap: 8px; flex-wrap: wrap; }
+    .shift-item { font-size: 0.7rem; }
+
+    /* FORM - colonna singola */
+    .form-row { grid-template-columns: 1fr !important; gap: 10px; margin-bottom: 12px; }
+    .form-group input, .form-group select { padding: 12px; font-size: 0.9rem; -webkit-appearance: none; border-radius: 10px; }
+    .form-group label { font-size: 0.75rem; }
+
+    /* MODAL - dal basso a piena larghezza */
+    .modal-overlay { align-items: flex-end; padding: 0; }
+    .modal { padding: 20px; border-radius: 20px 20px 0 0 !important; width: 100% !important; max-width: 100% !important; max-height: 92vh; margin: 0; overflow-y: auto; }
+    .modal-title { font-size: 1.1rem; }
+    .modal-footer { gap: 8px; flex-wrap: wrap; }
+    .modal-footer .btn { flex: 1; justify-content: center; min-width: 100px; }
+
+    /* EMP ROW */
+    .emp-list { gap: 8px; }
+    .emp-row { padding: 12px; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+    .avatar { width: 36px; height: 36px; font-size: 0.85rem; }
+    .emp-name { font-size: 0.9rem; }
+    .emp-role { font-size: 0.72rem; }
+    .emp-hours { font-size: 0.75rem; }
+    .emp-actions { gap: 6px; }
+
+    /* CHIPS */
+    .chip { padding: 8px 14px; font-size: 0.8rem; border-radius: 16px; min-height: 36px; display: inline-flex; align-items: center; }
+    .chip-row { gap: 5px; flex-wrap: wrap; }
+
+    /* SALDO FERIE/ROL - 2 colonne su mobile */
+    .emp-row[style*="flex-direction:column"] > div[style*="display:flex"] { flex-wrap: wrap !important; gap: 8px !important; }
+    .emp-row[style*="flex-direction:column"] > div[style*="display:flex"] > div { min-width: calc(50% - 8px) !important; flex: 1 !important; }
+
+    /* REPORT */
+    .report-grid { grid-template-columns: 1fr; gap: 10px; }
+    .report-key, .report-val { font-size: 0.85rem; }
+    .report-row { padding: 8px 0; }
+
+    /* NOTIFICA */
+    .notif { top: auto; bottom: 72px; right: 10px; left: 10px; font-size: 0.82rem; padding: 10px 14px; text-align: center; }
+
+    /* SAVE INDICATOR */
+    .save-indicator { bottom: 8px; right: 8px; font-size: 0.68rem; padding: 5px 10px; }
+
+    /* LOGIN */
+    .login-box { padding: 30px 22px; border-radius: 20px; width: 92vw; }
+    .login-logo { font-size: 2rem; }
+    .login-sub { font-size: 0.75rem; margin-bottom: 20px; }
+    .pin-dots { gap: 10px; margin: 16px 0 6px; }
+    .pin-dot { width: 14px; height: 14px; }
+    .pin-keypad { max-width: 280px; gap: 10px; margin: 16px auto; }
+    .pin-key { padding: 18px 10px; font-size: 1.4rem; border-radius: 12px; }
+    .pin-key.ok { font-size: 1rem; }
+    .pin-key.del { font-size: 1.2rem; }
+    .login-error { font-size: 0.85rem; }
+
+    /* PIANO FERIE - griglia scroll */
+    #piano-ferie-grid { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    /* SEGRETERIA - griglia orari */
+    #orari-segreteria-grid > div { grid-template-columns: 1fr 1fr !important; }
+
+    /* QUICK SHIFT */
+    #quick-shift-bar { gap: 4px; flex-wrap: wrap; }
+    #quick-shift-bar .chip { padding: 6px 8px; font-size: 0.76rem; }
+
+    /* USER INFO */
+    .user-info { padding: 12px 16px; }
+    .user-name { font-size: 0.85rem; }
+    .btn-logout { font-size: 0.82rem; padding: 9px; }
+
+    /* BADGE */
+    .badge { font-size: 0.72rem; padding: 3px 8px; }
+
+    /* PAGE HEADER con bottoni */
+    .page-header .btn { width: 100%; justify-content: center; }
+    .page-header .export-bar .btn { width: auto; }
+  }
+
+  /* ===== SMARTPHONE PICCOLO (max 390px) ===== */
+  @media (max-width: 480px) {
+    .cal-shift-name { display: none !important; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .form-row { grid-template-columns: 1fr !important; }
+  }
+  @media (max-width: 390px) {
+    html { font-size: 13px; }
+    .stats-row { gap: 6px; }
+    .stat-value { font-size: 1.3rem; }
+    .main { padding: 10px; padding-top: 62px; }
+    .cal-day { padding: 3px 1px; }
+    .pin-key { padding: 15px 8px; font-size: 1.2rem; }
+    .page-title { font-size: 1.15rem; }
+    .card { padding: 11px; }
+    .btn { padding: 9px 12px; font-size: 0.82rem; }
+  }
+
+  /* LOGIN SCREEN */
+  #login-screen { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:9999; }
+  #login-screen::before { content:''; position:fixed; inset:0; background:radial-gradient(ellipse 60% 40% at 30% 30%, rgba(124,115,255,0.15) 0%, transparent 60%); pointer-events:none; }
+  .login-box { background:var(--surface); border:1px solid var(--border); border-radius:26px; padding:52px 44px; width:min(440px,92vw); text-align:center; position:relative; z-index:1; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .login-logo { font-family:serif; font-size:2.8rem; margin-bottom:6px; }
+  .login-logo span { color:var(--accent); }
+  .login-sub { font-size:0.85rem; color:var(--text3); font-family:monospace; letter-spacing:2px; text-transform:uppercase; margin-bottom:36px; }
+  .pin-dots { display:flex; justify-content:center; gap:14px; margin:24px 0 8px; }
+  .pin-dot { width:16px; height:16px; border-radius:50%; border:2px solid var(--border); transition:all 0.2s; }
+  .pin-dot.filled { background:var(--accent); border-color:var(--accent); box-shadow:0 0 12px rgba(124,115,255,0.6); }
+  .pin-keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0; max-width:300px; margin-left:auto; margin-right:auto; }
+  .pin-key { background:var(--surface2); border:1px solid var(--border); color:var(--text); font-size:1.4rem; font-weight:600; border-radius:14px; padding:18px; cursor:pointer; transition:all 0.15s; font-family:'Outfit',sans-serif; }
+  .pin-key:hover { background:var(--surface3); border-color:var(--accent); transform:scale(1.06); }
+  .pin-key:active { transform:scale(0.96); }
+  .pin-key.del { font-size:1.2rem; color:var(--accent2); }
+  .pin-key.ok { background:rgba(124,115,255,0.2); border-color:var(--accent); color:var(--accent); font-size:1rem; font-weight:700; }
+  .login-error { color:var(--danger); font-size:0.9rem; min-height:22px; margin-top:6px; font-weight:500; }
+  /* PIN GENERATO MODAL */
+  .pin-reveal { font-family:monospace; font-size:2.5rem; font-weight:700; color:var(--accent4); letter-spacing:8px; background:var(--surface2); border-radius:12px; padding:16px 24px; margin:16px 0; display:block; }
+  /* USER INFO nella sidebar */
+  .user-info { padding:16px 20px; border-top:1px solid var(--border); margin-top:auto; }
+  .user-name { font-weight:600; font-size:0.85rem; color:var(--text); }
+  .user-role { font-size:0.7rem; color:var(--text3); margin-top:2px; }
+  .btn-logout { width:100%; margin-top:10px; justify-content:center; }
+  /* PERMESSI */
+  .admin-only { display:none; }
+  .readonly-overlay { pointer-events:none; opacity:0.5; }
+
+  /* ===== LAYOUT OTTIMIZZATO SEZIONI ===== */
+  /* Tabelle a piena larghezza */
+  #sec-dipendenti .table-wrap,
+  #sec-straordinari .table-wrap,
+  #sec-ferie .table-wrap,
+  #sec-permessi .table-wrap,
+  #sec-piano-ferie .table-wrap { width: 100%; }
+
+  /* Emp-list occupa tutto lo spazio disponibile */
+  #sec-dipendenti .emp-list,
+  #sec-ferie .emp-list,
+  #sec-permessi .emp-list { width: 100%; }
+
+  /* Card a piena larghezza */
+  #sec-dipendenti .card,
+  #sec-straordinari .card,
+  #sec-ferie .card,
+  #sec-permessi .card,
+  #sec-piano-ferie .card { width: 100%; }
+
+  /* Form rows più generose */
+  #sec-dipendenti .form-row { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+  /* Tabella straordinari: colonne proporzionate */
+  #sec-straordinari table { table-layout: auto; }
+  #sec-straordinari thead th:first-child { width: 20%; }
+  #sec-straordinari thead th:nth-child(4) { width: 25%; }
+
+  /* Saldo ferie/permessi: box più grandi */
+  #sec-ferie .emp-row,
+  #sec-permessi .emp-row { width: 100%; }
+
+  /* Dashboard tabella piena larghezza */
+  #sec-dashboard table { table-layout: fixed; }
+  #sec-dashboard thead th { overflow: hidden; text-overflow: ellipsis; }
+
+  /* Piano ferie: scroll orizzontale fluido */
+  #sec-piano-ferie [style*="overflow-x:auto"] { width: 100%; }
+
+  /* Pagina header allineato */
+  .page-header { flex-wrap: wrap; gap: 16px; }
+  .page-header .export-bar { flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">TURNI<span>PRO</span></div>
+    <div class="login-sub">ACCESSO SICURO</div>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="d0"></div>
+      <div class="pin-dot" id="d1"></div>
+      <div class="pin-dot" id="d2"></div>
+      <div class="pin-dot" id="d3"></div>
+      <div class="pin-dot" id="d4"></div>
+      <div class="pin-dot" id="d5"></div>
+    </div>
+    <div class="login-error" id="login-error"></div>
+    <div class="pin-keypad">
+      <button class="pin-key" onclick="pinPress('1')">1</button>
+      <button class="pin-key" onclick="pinPress('2')">2</button>
+      <button class="pin-key" onclick="pinPress('3')">3</button>
+      <button class="pin-key" onclick="pinPress('4')">4</button>
+      <button class="pin-key" onclick="pinPress('5')">5</button>
+      <button class="pin-key" onclick="pinPress('6')">6</button>
+      <button class="pin-key" onclick="pinPress('7')">7</button>
+      <button class="pin-key" onclick="pinPress('8')">8</button>
+      <button class="pin-key" onclick="pinPress('9')">9</button>
+      <button class="pin-key del" onclick="pinDel()">⌫</button>
+      <button class="pin-key" onclick="pinPress('0')">0</button>
+      <button class="pin-key ok" onclick="doLogin()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP ROOT (nascosto finché non si fa login) -->
+<div id="app-root" style="display:none;width:100%;min-height:100vh;">
+
+<button class="hamburger" onclick="toggleSidebar()">☰</button>
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<nav class="sidebar" id="sidebar">
+  <div class="logo">
+    <div class="logo-title">TURNI<span>PRO</span></div>
+    <div class="logo-sub">WORK SCHEDULER</div>
+  </div>
+  <div class="nav">
+    <div class="nav-section">GESTIONE</div>
+    <button class="nav-btn active" data-section="dashboard" onclick="showSection('dashboard')"><span class="icon">⚡</span><span>DASHBOARD</span></button>
+    <button class="nav-btn admin-only" data-section="dipendenti" onclick="showSection('dipendenti')"><span class="icon">👥</span><span>DIPENDENTI</span></button>
+    <button class="nav-btn admin-only" data-section="segreteria" onclick="showSection('segreteria')"><span class="icon">🗂</span><span>SEGRETERIA</span></button>
+    <div class="nav-section">PRESENZE & ASSENZE</div>
+    <button class="nav-btn" data-section="permessi" onclick="showSection('permessi')"><span class="icon">📋</span><span>RICHIESTA PERMESSO</span></button>
+    <button class="nav-btn admin-only" data-section="ferie" onclick="showSection('ferie')"><span class="icon">🌴</span><span>RICHIESTA FERIE</span></button>
+    <button class="nav-btn admin-only" data-section="straordinari" onclick="showSection('straordinari')"><span class="icon">⏱</span><span>BANCA ORE</span></button>
+    <button class="nav-btn admin-only" data-section="piano-ferie" onclick="showSection('piano-ferie')"><span class="icon">📆</span><span>PIANO ANNUALE FERIE</span></button>
+    <div class="nav-section admin-only">TURNI</div>
+    <button class="nav-btn" data-section="turni" onclick="showSection('turni')"><span class="icon">📅</span><span>TURNI MENSILI</span></button>
+    <button class="nav-btn admin-only" data-section="turni-ca-mantovani" onclick="showSection('turni-ca-mantovani')"><span class="icon">🏠</span><span>TURNI COMUNITÀ ALLOGGIO MANTOVANI</span></button>
+    <button class="nav-btn admin-only" data-section="turni-ca-palazzo" onclick="showSection('turni-ca-palazzo')"><span class="icon">🏛</span><span>TURNI COMUNITÀ ALLOGGIO PALAZZO MANTOVANI</span></button>
+    <button class="nav-btn admin-only" data-section="turni-casa-riposo" onclick="showSection('turni-casa-riposo')"><span class="icon">🏥</span><span>TURNI PERSONALE CASA DI RIPOSO</span></button>
+    <button class="nav-btn admin-only" data-section="turni-diurno" onclick="showSection('turni-diurno')"><span class="icon">☀️</span><span>TURNI PERSONALE DIURNO PALAZZO MANTOVANI</span></button>
+    <button class="nav-btn admin-only" data-section="report" onclick="showSection('report')"><span class="icon">📊</span><span>REPORT MENSILE</span></button>
+    <div class="nav-section admin-only">DATI</div>
+    <button class="nav-btn admin-only" onclick="exportData()" style="color:var(--accent4)"><span class="icon">💾</span><span>ESPORTA BACKUP</span></button>
+    <button class="nav-btn admin-only" onclick="document.getElementById('import-file').click()" style="color:var(--accent3)"><span class="icon">📂</span><span>IMPORTA BACKUP</span></button>
+    <button class="nav-btn admin-only" onclick="confirmReset()" style="color:var(--danger)"><span class="icon">🗑</span><span>RESET DATI</span></button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+  </div>
+  <div class="user-info">
+    <div class="user-name" id="current-user-label">—</div>
+    <div class="user-role" id="user-role-label">—</div>
+    <button class="btn btn-danger btn-sm btn-logout" onclick="doLogout()">🔒 ESCI</button>
+  </div>
+</nav>
+
+<div class="notif" id="notif"></div>
+<div class="save-indicator" id="save-indicator" style="opacity:0;transition:opacity 0.4s;"><div class="save-dot" id="save-dot"></div><span id="save-label"></span></div>
+
+<main class="main">
+
+  <div class="section active" id="sec-dashboard">
+    <div class="page-header">
+      <div class="page-title">DASHBOARD<span class="sub" id="dash-date-sub">PANORAMICA MESE PRECEDENTE</span></div>
+      <div class="export-bar admin-only">
+        <button class="btn btn-ghost" onclick="printReport()">🖨 STAMPA</button>
+        <button class="btn btn-primary" onclick="showSection('turni')">+ NUOVO TURNO</button>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card c1"><div class="stat-label">DIPENDENTI</div><div class="stat-value" id="st-dip">0</div><div class="stat-sub">ORGANICO ATTIVO</div></div>
+      <div class="stat-card c2"><div class="stat-label">Ore Totali</div><div class="stat-value" id="st-ore">0</div><div class="stat-sub">ORE LAVORATE / MESE</div></div>
+      <div class="stat-card c3"><div class="stat-label">STRAORDINARI</div><div class="stat-value" id="st-str">0h</div><div class="stat-sub">ORE EXTRA TOTALI</div></div>
+      <div class="stat-card c4"><div class="stat-label">FERIE</div><div class="stat-value" id="st-fer">0gg</div><div class="stat-sub">GIORNI RICHIESTI</div></div>
+    </div>
+    <div class="card"><div class="card-title">Stato DIPENDENTI — MESE CORRENTE</div><div id="dash-emp-list" class="emp-list"></div></div>
+  </div>
+
+  <div class="section" id="sec-dipendenti">
+    <div class="page-header">
+      <div class="page-title">DIPENDENTI<span class="sub">ANAGRAFICA E CONTRATTI</span></div>
+      <button class="btn btn-primary admin-only" onclick="openModal('modal-add-emp')">+ AGGIUNGI DIPENDENTE</button>
+    </div>
+    <div class="card"><div class="card-title">Elenco DIPENDENTI</div><div id="emp-list" class="emp-list"></div></div>
+  </div>
+
+  <div class="section" id="sec-segreteria">
+    <div class="page-header">
+      <div class="page-title">SEGRETERIA<span class="sub">ORARI DI APERTURA E SERVIZIO</span></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+        <div class="card-title" style="margin-bottom:0;">📅 ORARIO SETTIMANALE SEGRETERIA</div>
+        <button class="btn btn-primary admin-only" onclick="saveOrariSegreteria()" style="flex-shrink:0;">💾 SALVA ORARI</button>
+      </div>
+      <div style="margin-bottom:16px;padding:12px 16px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);font-size:0.82rem;color:var(--text3);">
+        ℹ️ SOLO PRESIDENTE E DIRETTORE GENERALE POSSONO MODIFICARE GLI ORARI
+      </div>
+      <div id="orari-segreteria-grid"></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+        <div class="card-title" style="margin-bottom:0;">👤 PERSONALE SEGRETERIA</div>
+        <button class="btn btn-primary admin-only" onclick="openModal('modal-add-seg-personale')" style="flex-shrink:0;">+ AGGIUNGI PERSONALE</button>
+      </div>
+      <div id="segreteria-personale"></div>
+    </div>
+  </div>
+
+  <!-- MODAL AGGIUNGI PERSONALE SEGRETERIA -->
+  <div class="modal-overlay" id="modal-add-seg-personale">
+    <div class="modal">
+      <div class="modal-header"><div class="modal-title">AGGIUNGI PERSONALE SEGRETERIA</div><button class="modal-close" onclick="closeModal('modal-add-seg-personale')">✕</button></div>
+      <div class="form-row">
+        <div class="form-group"><label>SELEZIONA DIPENDENTE</label>
+          <select id="seg-add-emp"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('modal-add-seg-personale')">ANNULLA</button>
+        <button class="btn btn-primary" onclick="addPersonaleSegreteria()">AGGIUNGI</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="sec-permessi">
+    <div class="page-header">
+      <div class="page-title">RICHIESTA PERMESSO<span class="sub">ROL — RIDUZIONE ORARIO DI LAVORO CCNL AGIDAE</span></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="openModal('modal-richiesta-rol')">+ RICHIEDI PERMESSO</button>
+        <button class="btn btn-ghost admin-only" onclick="openModal('modal-richiesta-rol')" style="color:var(--accent4);border-color:var(--accent4)">+ INSERISCI D'UFFICIO</button>
+      </div>
+    </div>
+    <div class="card" id="rol-saldo-card">
+      <div class="card-title">SALDO ROL PER DIPENDENTE</div>
+      <div id="rol-summary"></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">RICHIESTE PERMESSI ROL</div>
+      <div style="display:flex;gap:20px;margin-bottom:14px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--text2);">
+          <div style="width:12px;height:12px;border-radius:50%;background:#f9c74f;box-shadow:0 0 6px rgba(249,199,79,0.4);"></div>
+          IN ATTESA DI VIDIMAZIONE
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--text2);">
+          <div style="width:12px;height:12px;border-radius:50%;background:#43e8a0;box-shadow:0 0 6px rgba(67,232,160,0.6);"></div>
+          VIDIMATO — APPROVATO
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--text2);">
+          <div style="width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 6px rgba(255,77,109,0.6);"></div>
+          VIDIMATO — RIFIUTATO
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>DIPENDENTE</th><th>DATA</th><th>ORE/GIORNI</th><th>TIPO</th><th>MOTIVO</th><th>STATO</th><th></th></tr></thead>
+        <tbody id="rol-body"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+<div class="section" id="sec-ferie">
+    <div class="page-header">
+      <div class="page-title">FERIE<span class="sub">GESTIONE RICHIESTA FERIE</span></div>
+      <button class="btn btn-primary" onclick="openModalFerie()">+ RICHIEDI FERIE</button>
+    </div>
+    <!-- BOX RICHIESTE IN ATTESA -->
+    <div class="card" id="ferie-box-attesa" style="border-color:var(--accent4);margin-bottom:16px;">
+      <div class="card-title" style="color:var(--accent4);">⏳ RICHIESTE IN ATTESA DI CONVALIDA</div>
+      <div id="ferie-attesa-list"><div style="color:var(--text3);font-size:0.85rem;">✅ Nessuna richiesta in attesa</div></div>
+    </div>
+    <!-- SALDO PER DIPENDENTE -->
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">SALDO FERIE PER DIPENDENTE</div>
+      <div id="ferie-saldo-list"></div>
+    </div>
+    <!-- STORICO RICHIESTE -->
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">STORICO RICHIESTE</div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>DIPENDENTE</th><th>DAL</th><th>AL</th><th>GG</th><th>STATO</th><th></th>
+      </tr></thead><tbody id="ferie-storico-body"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- SEGRETERIA -->
+  <div class="section" id="sec-straordinari">
+    <div class="page-header">
+      <div class="page-title">BANCA ORE<span class="sub">REGISTRAZIONE ORE EXTRA</span></div>
+      <button class="btn btn-primary admin-only" onclick="openModal('modal-add-ot')">+ REGISTRA ORE</button>
+    </div>
+    <div class="card"><div class="card-title">REGISTRO BANCA ORE</div>
+      <div class="table-wrap"><table><thead><tr><th>DIPENDENTE</th><th>DATA</th><th>ORE EXTRA</th><th>CAUSALE</th><th>STATO</th><th></th></tr></thead><tbody id="ot-body"></tbody></table></div>
+    </div>
+    <div class="card" style="margin-top:16px;"><div class="card-title">RIEPILOGO PER DIPENDENTE</div><div id="ot-summary"></div></div>
+  </div>
+
+  <div class="section" id="sec-piano-ferie">
+    <div class="page-header">
+      <div class="page-title">PIANO ANNUALE FERIE<span class="sub">PIANIFICAZIONE FERIE 2026</span></div>
+      <button class="btn btn-primary admin-only" onclick="openModal('modal-piano-ferie')">+ AGGIUNGI PERIODO</button>
+    </div>
+    <div class="card">
+      <div class="card-title">CALENDARIO FERIE ANNUALE</div>
+      <div id="piano-ferie-grid"></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">ELENCO PERIODI PIANIFICATI</div>
+      <div class="table-wrap">
+        <table><thead><tr><th>DIPENDENTE</th><th>DAL</th><th>AL</th><th>GIORNI</th><th>NOTE</th><th class="admin-only"></th></tr></thead>
+        <tbody id="piano-ferie-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERMESSI ROL -->
+  <div class="section" id="sec-turni">
+    <div class="page-header">
+      <div class="page-title">TURNI MENSILI<span class="sub">PANORAMICA TUTTE LE SEDI</span></div>
+      <div class="export-bar">
+        <button class="btn btn-ghost btn-sm" onclick="changeMonth(-1)">◀</button>
+        <span class="month-label" id="cal-month-label" style="min-width:140px;text-align:center;font-family:'DM Mono',monospace;font-size:0.85rem;"></span>
+        <button class="btn btn-ghost btn-sm" onclick="changeMonth(1)">▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="cal-head"></div>
+      <div class="cal-grid" id="cal-body" style="margin-top:4px;"></div>
+    </div>
+  </div>
+
+<div class="section" id="sec-turni-ca-mantovani">
+    <div class="page-header">
+      <div class="page-title">C.A. MANTOVANI<span class="sub">TURNI MENSILI</span></div>
+      <div class="export-bar">
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('ca-mantovani',-1)">◀</button>
+        <span id="cal-month-ca-mantovani" style="min-width:140px;text-align:center;font-family:'DM Mono',monospace;font-size:0.85rem;"></span>
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('ca-mantovani',1)">▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="head-ca-mantovani"></div>
+      <div class="cal-grid" id="body-ca-mantovani" style="margin-top:4px;"></div>
+    </div>
+  </div>
+<div class="section" id="sec-turni-ca-palazzo">
+    <div class="page-header">
+      <div class="page-title">C.A. PALAZZO MANTOVANI<span class="sub">TURNI MENSILI</span></div>
+      <div class="export-bar">
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('ca-palazzo',-1)">◀</button>
+        <span id="cal-month-ca-palazzo" style="min-width:140px;text-align:center;font-family:'DM Mono',monospace;font-size:0.85rem;"></span>
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('ca-palazzo',1)">▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="head-ca-palazzo"></div>
+      <div class="cal-grid" id="body-ca-palazzo" style="margin-top:4px;"></div>
+    </div>
+  </div>
+<div class="section" id="sec-turni-casa-riposo">
+    <div class="page-header">
+      <div class="page-title">CASA DI RIPOSO<span class="sub">TURNI MENSILI</span></div>
+      <div class="export-bar">
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('casa-riposo',-1)">◀</button>
+        <span id="cal-month-casa-riposo" style="min-width:140px;text-align:center;font-family:'DM Mono',monospace;font-size:0.85rem;"></span>
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('casa-riposo',1)">▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="head-casa-riposo"></div>
+      <div class="cal-grid" id="body-casa-riposo" style="margin-top:4px;"></div>
+    </div>
+  </div>
+<div class="section" id="sec-turni-diurno">
+    <div class="page-header">
+      <div class="page-title">DIURNO PALAZZO MANTOVANI<span class="sub">TURNI MENSILI</span></div>
+      <div class="export-bar">
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('diurno',-1)">◀</button>
+        <span id="cal-month-diurno" style="min-width:140px;text-align:center;font-family:'DM Mono',monospace;font-size:0.85rem;"></span>
+        <button class="btn btn-ghost btn-sm" onclick="changeMonthStruttura('diurno',1)">▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid" id="head-diurno"></div>
+      <div class="cal-grid" id="body-diurno" style="margin-top:4px;"></div>
+    </div>
+  </div>
+<div class="section" id="sec-report">
+    <div class="page-header">
+      <div class="page-title">REPORT MENSILE<span class="sub">RIEPILOGO COMPLETO</span></div>
+      <button class="btn btn-ghost" onclick="printReport()">🖨 STAMPA/ESPORTA</button>
+    </div>
+    <div id="report-content"></div>
+  </div>
+
+  <!-- TURNI STRUTTURE -->
+  </main>
+</div><!-- /app-root -->
+
+<!-- MODAL STRUTTURA TURNI -->
+<div class="modal-overlay" id="modal-struttura-day">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="struttura-day-title">ASSEGNA TURNO</div>
+      <button class="modal-close" onclick="closeModal('modal-struttura-day')">✕</button>
+    </div>
+    <div style="padding:16px;display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label>DIPENDENTE</label>
+        <select id="struttura-emp-sel" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 14px;font-family:inherit;font-size:0.95rem;"></select>
+      </div>
+      <div class="form-group">
+        <label>TURNO</label>
+        <select id="struttura-turno-sel" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 14px;font-family:inherit;font-size:0.95rem;">
+          <option value="">— nessun turno —</option>
+          <option value="M">M — MATTINO (07-14)</option>
+          <option value="P">P — POMERIGGIO (14-21)</option>
+          <option value="N">N — NOTTE (21-00)</option>
+          <option value="X">X — SMONTANTE (00-07)</option>
+          <option value="A">A — MATTINO (09-14)</option>
+          <option value="B">B — POMERIGGIO (15-20)</option>
+          <option value="R">R — RIPOSO</option>
+          <option value="S">S — NON ASSEGNATO</option>
+        </select>
+      </div>
+      <div id="struttura-turni-esistenti" style="font-size:0.82rem;color:var(--text3);"></div>
+      <button class="btn btn-primary" onclick="salvaShiftStruttura()">💾 SALVA TURNO</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-add-emp">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">NUOVO DIPENDENTE</div><button class="modal-close" onclick="closeModal('modal-add-emp')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>NOME</label><input id="emp-name" placeholder="Mario"></div>
+      <div class="form-group"><label>COGNOME</label><input id="emp-surname" placeholder="Rossi"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>RUOLO / MANSIONE</label><input id="emp-role" placeholder="ES. OSS, AUSILIARIA, SEGRETARIA…"></div>
+      <div class="form-group"><label>LIVELLO CONTRATTO</label><input id="emp-level" placeholder="es. B1, C2…"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>ORE SETTIMANALI</label>
+        <select id="emp-hours"><option value="20">PART-TIME 20H</option><option value="24">PART-TIME 24H</option><option value="30">PART-TIME 30H</option><option value="32">PART-TIME 32H</option><option value="35">PART-TIME 35H</option><option value="36">FULL-TIME 36H</option><option value="38" selected>FULL-TIME 38H</option><option value="40">FULL-TIME 40H</option></select>
+      </div>
+      <div class="form-group"><label>RICHIESTA FERIE (GG)</label><input id="emp-vacation" type="number" value="33" min="0" max="60"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>DATA DI NASCITA</label><input id="emp-birthdate" type="date"></div>
+      <div class="form-group"><label>DATA DI ASSUNZIONE</label><input id="emp-hiredate" type="date"></div>
+    </div>
+
+
+    
+    <div class="form-row">
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>SEDE/I DI ASSEGNAZIONE</label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="sede-ca-mantovani" class="sede-check"> C.A. MANTOVANI
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="sede-ca-palazzo" class="sede-check"> C.A. PALAZZO MANTOVANI
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="sede-casa-riposo" class="sede-check"> CASA DI RIPOSO
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="sede-diurno" class="sede-check"> DIURNO PALAZZO MANTOVANI
+          </label>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:0.82rem;color:var(--text3);padding:6px 0 12px;">🎨 IL COLORE VIENE ASSEGNATO AUTOMATICAMENTE IN BASE AL RUOLO:<br>
+    <span style="color:var(--accent)">■ VIOLA = OSS</span> &nbsp;
+    <span style="color:var(--accent3)">■ VERDE = AUSILIARIA</span> &nbsp;
+    <span style="color:var(--accent4)">■ GIALLO = SEGRETARIA</span></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-add-emp')">ANNULLA</button><button class="btn btn-primary" onclick="addEmployee()">AGGIUNGI</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-edit-emp">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">MODIFICA DIPENDENTE</div><button class="modal-close" onclick="closeModal('modal-edit-emp')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>NOME</label><input id="edit-emp-name"></div>
+      <div class="form-group"><label>COGNOME</label><input id="edit-emp-surname"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>RUOLO</label><input id="edit-emp-role"></div>
+      <div class="form-group"><label>LIVELLO CONTRATTO</label><input id="edit-emp-level"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>ORE SETTIMANALI</label>
+        <select id="edit-emp-hours"><option value="20">20h</option><option value="24">24h</option><option value="30">30h</option><option value="32">32h</option><option value="35">35h</option><option value="36">36h</option><option value="38">38h</option><option value="40">40h</option></select>
+      </div>
+      <div class="form-group"><label>RICHIESTA FERIE (GG)</label><input id="edit-emp-vacation" type="number" min="0" max="60"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>DATA DI NASCITA</label><input id="edit-emp-birthdate" type="date"></div>
+      <div class="form-group"><label>DATA DI ASSUNZIONE</label><input id="edit-emp-hiredate" type="date"></div>
+    </div>
+    <div class="form-row admin-only" id="row-residuo-ap">
+      <div class="form-group">
+        <label>RESIDUO ANNO PRECEDENTE (GG)</label>
+        <input id="edit-emp-residuoAP" type="number" min="0" max="60" step="0.5" placeholder="0">
+        <span style="font-size:0.75rem;color:var(--text3);margin-top:4px;">INSERIRE I GIORNI RESIDUI DELL'ANNO PRECEDENTE NON ANCORA GODUTI</span>
+      </div>
+    </div>
+
+
+    
+    <div class="form-row">
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>SEDE/I DI ASSEGNAZIONE</label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="edit-sede-ca-mantovani" class="sede-check"> C.A. MANTOVANI
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="edit-sede-ca-palazzo" class="sede-check"> C.A. PALAZZO MANTOVANI
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="edit-sede-casa-riposo" class="sede-check"> CASA DI RIPOSO
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;color:var(--text2);text-transform:none;letter-spacing:0;font-family:'Outfit',sans-serif;font-weight:400;">
+            <input type="checkbox" id="edit-sede-diurno" class="sede-check"> DIURNO PALAZZO MANTOVANI
+          </label>
+        </div>
+      </div>
+    </div>
+    <input type="hidden" id="edit-emp-id">
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-edit-emp')">ANNULLA</button><button class="btn btn-primary" onclick="saveEditEmployee()">SALVA</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-ot">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Registra STRAORDINARIo</div><button class="modal-close" onclick="closeModal('modal-add-ot')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>DIPENDENTE</label><select id="ot-emp"></select></div>
+      <div class="form-group"><label>DATA</label><input id="ot-date" type="date"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>ORE EXTRA</label><input id="ot-hours" type="number" min="0.5" max="12" step="0.5" value="1"></div>
+      <div class="form-group"><label>CAUSALE</label><select id="ot-reason"><option>EMERGENZA</option><option>COPERTURA ASSENZA</option><option>PICCO DI LAVORO</option><option>FORMAZIONE</option><option>ALTRO</option></select></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-add-ot')">ANNULLA</button><button class="btn btn-primary" onclick="addOvertime()">REGISTRA</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-leave">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">RICHIESTA FERIE / PERMESSO</div><button class="modal-close" onclick="closeModal('modal-add-leave')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>DIPENDENTE</label><select id="leave-emp"></select></div>
+      <div class="form-group"><label>TIPO</label><select id="leave-type"><option value="Ferie">FERIE</option><option value="Permesso">PERMESSO</option><option value="Malattia">MALATTIA</option><option value="Maternità/Paternità">Maternità/Paternità</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>DAL</label><input id="leave-from" type="date"></div>
+      <div class="form-group"><label>AL</label><input id="leave-to" type="date"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>RESIDUO ANNO PRECEDENTE (GG)</label><input id="leave-prev-year" type="number" min="0" max="60" value="0" placeholder="0"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-add-leave')">ANNULLA</button><button class="btn btn-primary" onclick="addLeave()">INVIA RICHIESTA</button></div>
+  </div>
+</div>
+
+<!-- MODAL RICHIESTA ROL -->
+<div class="modal-overlay" id="modal-richiesta-rol">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">RICHIESTA PERMESSO ROL</div><button class="modal-close" onclick="closeModal('modal-richiesta-rol')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>DIPENDENTE</label><select id="rol-emp"></select></div>
+      <div class="form-group"><label>DATA</label><input id="rol-date" type="date"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>TIPO</label>
+        <select id="rol-tipo">
+          <option value="ORE">ORE (PERMESSO BREVE)</option>
+          <option value="GIORNO">GIORNO INTERO</option>
+        </select>
+      </div>
+      <div class="form-group"><label>ORE RICHIESTE</label>
+        <input id="rol-ore" type="number" min="0.5" max="8" step="0.5" value="1">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>MOTIVO</label>
+        <select id="rol-motivo">
+          <option>VISITA MEDICA</option>
+          <option>ANALISI / ACCERTAMENTI</option>
+          <option>MOTIVI FAMILIARI</option>
+          <option>LUTTO</option>
+          <option>NASCITA</option>
+          <option>MATRIMONIO</option>
+          <option>ALTRO</option>
+        </select>
+      </div>
+    </div>
+    <div style="padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);font-size:0.82rem;color:var(--text2);margin-bottom:8px;">
+      ℹ️ <strong>ROL AGIDAE:</strong> 10 ORE ANNUE (FULL-TIME 38H) — RIPROPORZIONATE PER PART-TIME<br>
+      PERMESSI BREVI: MAX 4 GIORNI O 25 ORE ANNUE PER MOTIVI MEDICI
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-richiesta-rol')">ANNULLA</button>
+      <button class="btn btn-primary" onclick="addROL()">INVIA RICHIESTA</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PIANO FERIE -->
+<div class="modal-overlay" id="modal-piano-ferie">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">AGGIUNGI PERIODO FERIE</div><button class="modal-close" onclick="closeModal('modal-piano-ferie')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>DIPENDENTE</label><select id="piano-emp"></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>DAL</label><input id="piano-from" type="date"></div>
+      <div class="form-group"><label>AL</label><input id="piano-to" type="date"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>NOTE</label><input id="piano-note" placeholder="OPZIONALE"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-piano-ferie')">ANNULLA</button>
+      <button class="btn btn-primary" onclick="addPianoFerie()">AGGIUNGI</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PIN GENERATO -->
+<div class="modal-overlay" id="modal-pin-generated">
+  <div class="modal" style="text-align:center;">
+    <div class="modal-header"><div class="modal-title">🔑 PIN GENERATO</div></div>
+    <p style="color:var(--text2);font-size:0.85rem;">PIN DI ACCESSO PER <strong id="pin-gen-name"></strong>:</p>
+    <span class="pin-reveal" id="pin-gen-value"></span>
+    <p style="color:var(--danger);font-size:0.78rem;margin-bottom:16px;">⚠ SALVALO SUBITO! NON VERRÀ MOSTRATO DI NUOVO.</p>
+    <button class="btn btn-primary" onclick="closeModal('modal-pin-generated')" style="width:100%">HO SALVATO IL PIN</button>
+  </div>
+</div>
+
+<script>
+const COLORS = { accent:'#6c63ff', accent2:'#ff6584', accent3:'#43e8a0', accent4:'#f9c74f', danger:'#ff4d6d' };
+const SHIFT_LABELS = { M:'MATTINO', P:'POMERIGGIO', N:'NOTTE', X:'SMONTANTE', R:'RIPOSO', A:'MATTINO 09-14', B:'POMERIGGIO 15-20', F:'FERIE', S:'—' };
+const MONTHS_IT = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const DAYS_IT = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const SHIFT_HOURS = {M:'07-14',P:'14-21',N:'21-00',X:'00-07',R:'RIPOSO',A:'09-14',B:'15-20',S:'—'};
+const SHIFT_BG = {M:'rgba(108,99,255,0.2)',P:'rgba(249,199,79,0.2)',N:'rgba(67,232,160,0.15)',X:'rgba(160,120,255,0.2)',R:'rgba(46,46,64,0.5)',A:'rgba(255,150,80,0.2)',B:'rgba(255,100,180,0.2)'};
+const SHIFT_FG = {M:'#6c63ff',P:'#f9c74f',N:'#43e8a0',X:'#a078ff',R:'#5a5a72',A:'#ff9650',B:'#ff64b4'};
+
+const USERS=[{"id": 1, "name": "ORLANDI", "type": "employee", "empId": 1, "hash": "c32a1501650898fb17fec28d36bc21c7962611aee7375db97f4605dd6cbe67b5"}, {"id": 2, "name": "GARDENGHI", "type": "employee", "empId": 2, "hash": "9d1158a73c8ba4fc793aca2a40710611841692f6d417d6791c39f591b716e6ed"}, {"id": 3, "name": "PAGANINI", "type": "employee", "empId": 3, "hash": "1fb26af5a984bd637d4b930c54ec5fe3ce6e5a0eb508a2b4fd2d7d50169d0647"}, {"id": 4, "name": "BLESSING", "type": "employee", "empId": 4, "hash": "22141391346bfa66a0bb9a46e7a6a9c37e34cb5fb3e14112b493f2b6163ba176"}, {"id": 5, "name": "NANNI", "type": "employee", "empId": 5, "hash": "c4f58645fdf974fbd25bdd87eaf2f9b065c17bceb3fd1470478978d73d4a509f"}, {"id": 6, "name": "FURTAK", "type": "employee", "empId": 6, "hash": "d1b4f25b14b5c793c288011ceedce1bfb634b4287f767fdf508b3c7bfe8f66f9"}, {"id": 7, "name": "SORICELLI", "type": "employee", "empId": 7, "hash": "1d39884cb222b3b98a1987c4883e0c9cd73188144a0e6667bfe8bb31c49d64ec"}, {"id": 8, "name": "TURETTA", "type": "employee", "empId": 8, "hash": "e8d3c5dd23aa297cfa26ea27989a17ffcadaaba3303690e3d7f74990de16f91f"}, {"id": 9, "name": "COSSINI", "type": "employee", "empId": 9, "hash": "ca27c0d1ce9de62575d41be2e57e5f6515c19ddb8c1ece7c6aa9a8e99fa0d5ed"}, {"id": 10, "name": "BREVEGLIERI", "type": "employee", "empId": 10, "hash": "f4d33136b11a878a3c308c8710ea814a62c917bd92ba29836b9d5aa3b9405fa4"}, {"id": 11, "name": "BONETTI", "type": "employee", "empId": 11, "hash": "223a219a18951c06c584607d319cfc905c3544df2ab37ea423b1858a9ed0b196"}, {"id": 100, "name": "PRESIDENTE", "type": "admin", "empId": null, "hash": "74d571e3095caf3881fc0bfbd63807487935f90d46d44aa61571fc712fb2f1df"}, {"id": 101, "name": "DIRETTORE GENERALE", "type": "admin", "empId": null, "hash": "f2c450088c31b7c857811871f92c9d548558faed0b63a07c7d645007ce0b806b"}];
+
+const TURNI_2026={};
+
+function calcROLAnnue(emp) {
+  // ROL AGIDAE: proporzionale alle ore settimanali
+  // 38h = 26 ore ROL annue, proporzionale per part-time
+  if(!emp) return 0;
+  const ore = emp.hours || 38;
+  return Math.round((26 / 38) * ore * 10) / 10;
+}
+
+function countROLGoduto(empId) {
+  if(!rolRequests) return 0;
+  return rolRequests
+    .filter(function(r){ return r.empId===empId && (r.status==='APPROVATO'||r.status==='Approvato'); })
+    .reduce(function(a,r){ return a+(r.ore||0); }, 0);
+}
+
+
+const DEFAULT_EMPLOYEES = [
+  { id:1,  name:'ORLANDI',     surname:'LISA',          role:'OSS',        level:'C2', hours:38, vacation:33, color:'accent',  birthdate:'1970-09-26', hiredate:'2024-09-01' },
+  { id:2,  name:'GARDENGHI',   surname:'BARBARA',       role:'OSS',        level:'C2', hours:38, vacation:33, color:'accent',  birthdate:'1967-05-12', hiredate:'2025-08-06' },
+  { id:3,  name:'PAGANINI',    surname:'ROSSELLA',      role:'OSS',        level:'C2', hours:38, vacation:33, color:'accent',  birthdate:'1965-12-01', hiredate:'2025-01-03' },
+  { id:4,  name:'BLESSING',    surname:'AJUZIE KINELO', role:'OSS',        level:'C2', hours:35, vacation:33, color:'accent',  birthdate:'1993-09-27', hiredate:'2025-05-01' },
+  { id:5,  name:'NANNI',       surname:'GIULIA',        role:'AUSILIARIA', level:'A3', hours:35, vacation:33, color:'accent3', birthdate:'1974-06-20', hiredate:'2024-06-17' },
+  { id:6,  name:'FURTAK',      surname:'MALGORZATA',    role:'AUSILIARIA', level:'A3', hours:35, vacation:33, color:'accent3', birthdate:'1973-03-09', hiredate:'2024-05-14' },
+  { id:7,  name:'SORICELLI',   surname:'PAOLA',         role:'AUSILIARIA', level:'A3', hours:30, vacation:33, color:'accent3', birthdate:'1974-01-07', hiredate:'2023-05-01' },
+  { id:8,  name:'TURETTA',     surname:'SARA',          role:'AUSILIARIA', level:'A3', hours:30, vacation:33, color:'accent3', birthdate:'1974-08-04', hiredate:'2023-05-01' },
+  { id:9,  name:'COSSINI',     surname:'LUISA',         role:'AUSILIARIA', level:'A3', hours:30, vacation:33, color:'accent3', birthdate:'1961-08-28', hiredate:'2024-05-16' },
+  { id:10, name:'BREVEGLIERI', surname:'STEFANO',       role:'DIRETTORE',  level:'F2', hours:38, vacation:33, color:'accent4', birthdate:'1972-06-10', hiredate:'2022-04-20' },
+  { id:11, name:'BONETTI',     surname:'DEBORA',        role:'SEGRETARIA', level:'E1', hours:30, vacation:33, color:'accent4', birthdate:'',           hiredate:'' }
+];
+
+let employees = [];
+let shifts = {};
+let overtimes = [];
+let leaves = [];
+let nextId = 20;
+let calYear, calMonth, selectedEmpId = null;
+let saveTimer = null;
+let currentUser = null;
+
+// ===== PIN LOGIN =====
+let pinBuffer = '';
+
+function pinPress(digit) {
+  if (pinBuffer.length >= 6) return;
+  pinBuffer += digit;
+  updatePinDots();
+  if (pinBuffer.length === 6) setTimeout(doLogin, 300);
+}
+function pinDel() {
+  pinBuffer = pinBuffer.slice(0,-1);
+  updatePinDots();
+  document.getElementById('login-error').textContent = '';
+}
+function updatePinDots() {
+  for(let i=0;i<6;i++) {
+    document.getElementById('d'+i).classList.toggle('filled', i < pinBuffer.length);
+  }
+}
+
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function doLogin() {
+  if (!pinBuffer) return;
+  const hashed = await hashPin(pinBuffer);
+  const user = USERS.find(u => u.hash === hashed);
+  if (!user) {
+    document.getElementById('login-error').textContent = '❌ PIN ERRATO';
+    pinBuffer = '';
+    updatePinDots();
+    return;
+  }
+  currentUser = user;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-root').style.display = 'flex';
+  // Prima carica i dati, POI applica i permessi
+  await loadData();
+  applyPermissions();
+  // Se dipendente, vai direttamente ai suoi turni
+  initWelcomeBar();
+  if (currentUser.type === 'employee') {
+    selectedEmpId = currentUser.empId;
+    showSection('turni');
+  } else {
+    showSection('dashboard');
+  }
+  notify(`✅ Benvenuto, ${user.name}!`);
+}
+
+function doLogout() {
+  currentUser = null;
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app-root').style.display = 'none';
+  document.getElementById('login-error').textContent = '';
+}
+
+function applyPermissions() {
+  if (!currentUser) return;
+  // SEMPRE ripristina tutti i dipendenti dai DEFAULT (sovrascrive dati corrotti)
+  // Mantiene eventuali modifiche (ferie, ore) ma corregge nome/sede/ruolo
+  const fixed = JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+  fixed.forEach(def => {
+    const existing = employees.find(e=>e.id===def.id);
+    if(!existing) {
+      employees.push(def);
+    } else {
+      // Aggiorna campi strutturali ma mantiene modifiche admin
+      existing.name     = def.name;
+      existing.surname  = def.surname;
+      existing.role     = def.role;
+      existing.level    = def.level;
+      existing.color    = def.color;
+      existing.birthdate= def.birthdate;
+      existing.hiredate = def.hiredate;
+      // Aggiorna sedi solo se non già personalizzate
+      if(!existing.sedi || existing.sedi.length === 0) {
+        existing.sedi = def.sedi;
+      }
+    }
+  });
+  // Rimuovi dipendenti con ID non validi
+  employees = employees.filter(e => e.id && e.name);
+  // NON salviamo qui - lo farà loadData dopo
+  const isAdmin = currentUser.type === 'admin';
+  document.querySelectorAll('.admin-only').forEach(el => {
+    if (!isAdmin) { el.style.display = 'none'; return; }
+    // Ripristina display corretto in base al tipo di elemento
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'button') el.style.display = 'flex';
+    else if (tag === 'div' && el.classList.contains('nav-section')) el.style.display = 'block';
+    else if (tag === 'div' && el.classList.contains('export-bar')) el.style.display = 'flex';
+    else if (tag === 'div') el.style.display = 'block';
+    else el.style.display = '';
+  });
+  document.getElementById('current-user-label').textContent = currentUser.name;
+  document.getElementById('user-role-label').textContent = isAdmin ? '👑 AMMINISTRATORE' : '👤 DIPENDENTE';
+}
+
+function canEdit(dateStr) {
+  // SOLO ADMIN (Presidente e Dir. Gen.) possono modificare i turni
+  if (!currentUser) return false;
+  return currentUser.type === 'admin';
+}
+
+function canViewEmployee(empId) {
+  if (!currentUser) return false;
+  if (currentUser.type === 'admin') return true;
+  return currentUser.empId === empId;
+}
+
+// PIN per nuovi dipendenti
+async function generateNewPin(empId, empName) {
+  const raw = String(Math.floor(Math.random()*900000)+100000);
+  const hash = await hashPin(raw);
+  USERS.push({id:empId, name:empName, type:'employee', empId:empId, hash});
+  document.getElementById('pin-gen-name').textContent = empName;
+  document.getElementById('pin-gen-value').textContent = raw;
+  openModal('modal-pin-generated');
+  return hash;
+}
+
+// ===== STORAGE =====
+// ===== SUPABASE CONFIG =====
+const SUPABASE_URL = 'https://nvpzdiayfcanxtxrjzkb.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_vl0P66G-gmKcRQDuuS3g0Q_6q4RqVIV';
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const DB_KEY = 'turnipro_main'; // chiave univoca per i dati
+
+async function saveData() {
+  const dot=document.getElementById('save-dot'), lbl=document.getElementById('save-label');
+  const ind=document.getElementById('save-indicator');
+  if(ind) ind.style.opacity='1';
+  dot.classList.add('saving'); lbl.textContent='SALVATAGGIO...';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const payload = {
+        id: DB_KEY,
+        employees: JSON.stringify(employees),
+        shifts: JSON.stringify(shifts),
+        overtimes: JSON.stringify(overtimes),
+        leaves: JSON.stringify(leaves),
+        next_id: nextId,
+        rol_requests: JSON.stringify(rolRequests),
+        piano_ferie: JSON.stringify(pianoFerie),
+        orari_segreteria: JSON.stringify(orariSegreteria),
+        seg_personale: JSON.stringify(segreteriPersonaleIds),
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabaseClient
+        .from('turnipro_data')
+        .upsert(payload, { onConflict: 'id' });
+      if(error) throw error;
+      // Salva anche in localStorage come backup locale
+      localStorage.setItem('tp_emp', JSON.stringify(employees));
+      localStorage.setItem('tp_shifts', JSON.stringify(shifts));
+      localStorage.setItem('tp_ot', JSON.stringify(overtimes));
+      localStorage.setItem('tp_leaves', JSON.stringify(leaves));
+      localStorage.setItem('tp_id', String(nextId));
+      dot.classList.remove('saving'); lbl.textContent='SALVATO ✓ (CLOUD)';
+      setTimeout(function(){
+        const ind2=document.getElementById('save-indicator');
+        if(ind2) { ind2.style.opacity='0'; }
+        lbl.textContent='';
+      }, 2500);
+    } catch(err) {
+      console.error('Errore Supabase:', err);
+      // Mostra errore specifico
+      const msg = err?.message || err?.toString() || 'Errore sconosciuto';
+      notify('⚠ CLOUD: '+msg.substring(0,60)+' — salvato in locale');
+      // Fallback su localStorage
+      localStorage.setItem('tp_emp', JSON.stringify(employees));
+      localStorage.setItem('tp_shifts', JSON.stringify(shifts));
+      localStorage.setItem('tp_ot', JSON.stringify(overtimes));
+      localStorage.setItem('tp_leaves', JSON.stringify(leaves));
+      localStorage.setItem('tp_id', String(nextId));
+      dot.classList.remove('saving'); lbl.textContent='SALVATO ✓ (LOCALE)';
+      setTimeout(function(){
+        const ind3=document.getElementById('save-indicator');
+        if(ind3) { ind3.style.opacity='0'; }
+        lbl.textContent='';
+      }, 2500);
+    }
+  }, 800);
+}
+
+async function loadData() {
+  const dot=document.getElementById('save-dot'), lbl=document.getElementById('save-label');
+  lbl.textContent='CARICAMENTO DATI...';
+  try {
+    // Carica da Supabase (dati condivisi)
+    const { data, error } = await supabaseClient
+      .from('turnipro_data')
+      .select('*')
+      .eq('id', DB_KEY)
+      .single();
+
+    if(error || !data) {
+      console.log('Supabase: nessun dato trovato, uso DEFAULT');
+      employees = JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+      shifts = {}; overtimes = []; leaves = []; rolRequests = []; pianoFerie = [];
+      nextId = DEFAULT_EMPLOYEES.length + 1;
+      orariSegreteria = [
+        {giorno:'LUNEDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+        {giorno:'MARTEDÌ',aperto:true,dalle:'11:30',alle:'18:30'},
+        {giorno:'MERCOLEDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+        {giorno:'GIOVEDÌ',aperto:true,dalle:'11:30',alle:'18:30'},
+        {giorno:'VENERDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+        {giorno:'SABATO',aperto:true,dalle:'09:00',alle:'12:00'},
+        {giorno:'DOMENICA',aperto:false,dalle:'',alle:''}
+      ];
+      segreteriPersonaleIds = [11];
+      lbl.textContent = 'DATI DEFAULT CARICATI';
+    } else {
+      // Carica i dati dal cloud
+      if(data.employees) employees=JSON.parse(data.employees);
+      else employees=JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+      if(data.shifts) shifts=JSON.parse(data.shifts);
+      if(data.overtimes) overtimes=JSON.parse(data.overtimes);
+      if(data.leaves) leaves=JSON.parse(data.leaves);
+      if(data.next_id) nextId=+data.next_id;
+      if(data.rol_requests) rolRequests=JSON.parse(data.rol_requests);
+      if(data.piano_ferie) pianoFerie=JSON.parse(data.piano_ferie);
+      if(data.orari_segreteria) orariSegreteria=JSON.parse(data.orari_segreteria);
+      if(data.seg_personale) segreteriPersonaleIds=JSON.parse(data.seg_personale);
+      // Ripristina dipendenti mancanti dal DEFAULT
+      // Confronta per ID: aggiunge quelli mancanti senza cancellare dati modificati
+      DEFAULT_EMPLOYEES.forEach(def => {
+        if(!employees.find(e=>e.id===def.id)) {
+          employees.push(def);
+        }
+      });
+      // Se ancora vuoto usa tutti i default
+      if(!employees || employees.length === 0) {
+        employees = JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+      }
+      lbl.textContent='DATI CLOUD CARICATI ✓';
+      setTimeout(()=>{ lbl.textContent='TUTTI I DATI SALVATI'; }, 2000);
+    }
+  } catch(e) {
+    console.error('Errore caricamento Supabase:', e);
+    loadFromLocalStorage();
+  }
+  // Migrazione automatica dati
+  migrazioneAutomatica();
+
+}
+
+function loadFromLocalStorage() {
+  try {
+    const e=localStorage.getItem('tp_emp'); if(e) employees=JSON.parse(e); else employees=JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+    const s=localStorage.getItem('tp_shifts'); if(s) shifts=JSON.parse(s);
+    const o=localStorage.getItem('tp_ot'); if(o) overtimes=JSON.parse(o);
+    const l=localStorage.getItem('tp_leaves'); if(l) leaves=JSON.parse(l);
+    const n=localStorage.getItem('tp_id'); if(n) nextId=+n;
+    // Ripristina dipendenti mancanti
+    DEFAULT_EMPLOYEES.forEach(def => {
+      if(!employees.find(emp=>emp.id===def.id)) employees.push(def);
+    });
+  } catch(e) { employees=JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES)); }
+}
+
+function migrazioneAutomatica() {
+  let updated = false;
+  employees.forEach(emp => {
+    // Non sincronizza sedi dai DEFAULT - l'utente le assegna manualmente
+    if(emp.vacation === 34) { emp.vacation = 33; updated = true; }
+    if(emp.role && emp.role !== emp.role.toUpperCase()) { emp.role = emp.role.toUpperCase(); updated = true; }
+    const correctColor = colorByRole(emp.role);
+    if(emp.color !== correctColor) { emp.color = correctColor; updated = true; }
+
+  });
+  if(updated) {
+    // Salva solo se ci sono modifiche - non causa loop perché saveData è asincrona
+    saveData();
+  }
+}
+
+function getShift(ds, empId) {
+  const key=`${ds}:${empId}`;
+  return shifts[key] !== undefined ? shifts[key] : (TURNI_2026[key] || null);
+}
+
+// CALCOLO FERIE MATURATE AGIDAE 2026
+// Formula GIORNALIERA: (33 / 365) × giorni lavorati dall'inizio anno
+// Si aggiorna automaticamente ogni giorno
+// Arrotondamento a 2 decimali
+function calcolaFerieMaturate(emp) {
+  const ferieAnnue = 33;
+  const oggi = new Date();
+  oggi.setHours(0,0,0,0);
+  const annoCorrente = oggi.getFullYear();
+  const inizioAnno = new Date(annoCorrente, 0, 1);
+
+  // Determina da quando inizia la maturazione
+  let inizioMaturazione;
+  if (!emp.hiredate) {
+    inizioMaturazione = inizioAnno;
+  } else {
+    const assunzione = new Date(emp.hiredate);
+    assunzione.setHours(0,0,0,0);
+    if (assunzione.getFullYear() < annoCorrente) {
+      // Assunto in anni precedenti → matura da 1 gennaio
+      inizioMaturazione = inizioAnno;
+    } else if (assunzione.getFullYear() === annoCorrente) {
+      // Assunto quest'anno → matura dalla data di assunzione
+      inizioMaturazione = assunzione;
+    } else {
+      return 0; // Assunto in futuro
+    }
+  }
+
+  // Giorni lavorati = da inizioMaturazione a OGGI (incluso)
+  const msPerGiorno = 1000 * 60 * 60 * 24;
+  const giorniLavorati = Math.floor((oggi - inizioMaturazione) / msPerGiorno) + 1;
+
+  if (giorniLavorati <= 0) return 0;
+
+  // Formula: (33 / 365) × giorni lavorati
+  const maturato = Math.round((ferieAnnue / 365) * giorniLavorati * 100) / 100;
+
+  // Se c'è un override manuale, usalo
+  if(emp.maturato_override !== undefined && emp.maturato_override !== null) {
+    return emp.maturato_override;
+  }
+
+  // Non può superare il massimo annuo
+  return Math.min(maturato, ferieAnnue);
+}
+
+function exportData() {
+  const blob=new Blob([JSON.stringify({employees,shifts,overtimes,leaves,nextId,date:new Date().toISOString()},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`turnipro_backup_${new Date().toISOString().split('T')[0]}.json`; a.click();
+  notify('💾 BACKUP ESPORTATO!');
+}
+
+function importData(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    try {
+      const d=JSON.parse(e.target.result);
+      if(d.employees) employees=d.employees; if(d.shifts) shifts=d.shifts;
+      if(d.overtimes) overtimes=d.overtimes; if(d.leaves) leaves=d.leaves;
+      if(d.nextId) nextId=d.nextId;
+      saveData(); renderDASHBOARD(); notify('✅ BACKUP IMPORTATO!');
+    } catch(err){ notify('⚠ FILE NON VALIDO'); }
+  };
+  reader.readAsText(file); event.target.value='';
+}
+
+async function confirmReset() {
+  if(confirm('⚠ CANCELLARE TUTTI I DATI? AZIONE IRREVERSIBILE.')) {
+    localStorage.clear();
+    employees=JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+    shifts={}; overtimes=[]; leaves=[]; nextId=20;
+    rolRequests=[]; pianoFerie=[];
+    // Salva su Supabase mantenendo i dipendenti
+    await saveData();
+    renderDASHBOARD();
+    notify('🗑 DATI RESETTATI — DIPENDENTI MANTENUTI');
+  }
+}
+
+// ===== HELPERS =====
+function today() { return new Date().toISOString().split('T')[0]; }
+function empById(id) { return employees.find(e=>e.id===id); }
+function empName(id) { const e=empById(id); return e?e.name+(e.surname?' '+e.surname:''):'?'; }
+function empInitials(e) { return (e.name[0]||'')+(e.surname?e.surname[0]:(e.name[1]||'')); }
+function workDaysInMonth(y,m) { let d=0,dt=new Date(y,m,1); while(dt.getMonth()===m){if(dt.getDay()!==0&&dt.getDay()!==6)d++;dt.setDate(dt.getDate()+1);} return d; }
+function countOTHours(empId) { return overtimes.filter(o=>o.empId===empId).reduce((a,b)=>a+b.hours,0); }
+function countLeave(empId) {
+  const base = leaves.filter(l=>l.empId===empId&&(l.type==='Ferie'||l.type==='FERIE')&&l.status!=='Rifiutato'&&l.status!=='RIFIUTATO').reduce((a,b)=>a+b.days,0);
+  const e = empById(empId);
+  return base + (e?.goduto_rettifica||0);
+}
+function businessDays(from,to) { let d=0,dt=new Date(from),end=new Date(to); while(dt<=end){if(dt.getDay()!==0&&dt.getDay()!==6)d++;dt.setDate(dt.getDate()+1);} return d; }
+
+let notifyTimer = null;
+function notify(msg) {
+  const el = document.getElementById('notif');
+  if(!el) return;
+  if(notifyTimer) clearTimeout(notifyTimer);
+  el.textContent = msg;
+  el.classList.add('show');
+  notifyTimer = setTimeout(function() {
+    el.classList.remove('show');
+    notifyTimer = null;
+  }, 2000);
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebar-overlay').classList.toggle('open'); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebar-overlay').classList.remove('open'); }
+
+// Auto-hide welcome bar dopo 3 secondi
+function initWelcomeBar() {
+  const bar = document.getElementById('welcome-bar');
+  if(!bar) return;
+  setTimeout(function() {
+    bar.style.transition = 'opacity 0.5s ease, max-height 0.5s ease, padding 0.5s ease';
+    bar.style.opacity = '0';
+    bar.style.maxHeight = '0';
+    bar.style.padding = '0';
+    bar.style.overflow = 'hidden';
+    setTimeout(function(){ bar.style.display='none'; }, 500);
+  }, 3000);
+}
+
+function showSection(name) {
+  closeSidebar();
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  const secEl = document.getElementById('sec-'+name);
+  if(!secEl) { alert('Sezione non trovata: sec-'+name); return; }
+  secEl.classList.add('active');
+  // Evidenzia il pulsante corretto tramite data-section
+  const btn = document.querySelector(`.nav-btn[data-section="${name}"]`);
+  if(btn) btn.classList.add('active');
+  if(name==='dashboard') renderDASHBOARD();
+  if(name==='dipendenti') renderEmployees();
+  if(name==='turni'){initCalendar();renderCalendar();renderSedeChips();renderEmpChips();}
+  if(name==='turni-ca-mantovani') initStruttura('ca-mantovani');
+  if(name==='turni-ca-palazzo') initStruttura('ca-palazzo');
+  if(name==='turni-casa-riposo') initStruttura('casa-riposo');
+  if(name==='turni-diurno') initStruttura('diurno');
+  if(name==='straordinari'){renderOT();fillEmpSelect('ot-emp');}
+  if(name==='ferie'){renderFerie();fillEmpSelect('leave-emp');}
+  if(name==='permessi'){renderPermessiROL();fillEmpSelect('rol-emp');}
+  if(name==='piano-ferie'){renderPianoFerie();fillEmpSelect('piano-emp');}
+  if(name==='segreteria') renderSegreteria();
+  if(name==='report') renderReport();
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function fillEmpSelect(id) { document.getElementById(id).innerHTML=employees.map(e=>`<option value="${e.id}">${empName(e.id)}</option>`).join(''); }
+
+function renderEmployees() {
+  const list=document.getElementById('emp-list');
+  if(!list) return;
+  if(!employees.length){ list.innerHTML=`<div style="text-align:center;padding:32px;color:var(--text3)">NESSUN DIPENDENTE.</div>`; return; }
+  const isAdmin = currentUser?.type==='admin';
+  // DIPENDENTI vedono solo sé stessi
+  const empToShow = isAdmin ? employees : employees.filter(e=>e.id===currentUser?.empId);
+  list.innerHTML=empToShow.map(e=>{
+    const bd = e.birthdate ? `<span style="margin-left:8px">📅 Nato: ${e.birthdate}</span>` : '';
+    const hd = e.hiredate ? `<span style="margin-left:8px">🗓 Assunto: ${e.hiredate}</span>` : '';
+    const lv = e.level ? `<span style="margin-left:8px">📋 Liv: ${e.level}</span>` : '';
+    const fer = countLeave(e.id);
+    const maturato = calcolaFerieMaturate(e);
+    const residuo = maturato - fer;
+    return `<div class="emp-row" style="flex-direction:column;align-items:flex-start;gap:10px;">
+      <div style="display:flex;align-items:center;gap:14px;width:100%;">
+        <div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]}">${empInitials(e)}</div>
+        <div class="emp-info">
+          <div class="emp-name">${empName(e.id)}</div>
+          <div class="emp-role">${e.role}${lv} · ${e.hours}H/SETT · <span style="color:var(--accent4);font-weight:700">${Math.round(e.hours/38*100)}%</span> <span style="color:var(--text3);font-size:0.75rem">${e.hours>=38?'FULL-TIME':'PART-TIME'}</span></div>
+          ${(e.sedi&&e.sedi.length>0)?`<div style="font-size:0.75rem;color:var(--accent3);margin-top:2px;">📍 ${e.sedi.map(s=>({'ca-mantovani':'C.A.MANTOVANI','ca-palazzo':'C.A.PALAZZO','casa-riposo':'CASA RIPOSO','diurno':'DIURNO'}[s]||s)).join(' · ')}</div>`:''}
+          
+
+
+          <div style="font-size:0.78rem;color:var(--text3);margin-top:3px;">${bd}${hd}</div>
+        </div>
+        <div class="emp-hours" style="margin-left:auto;">
+          OT: ${countOTHours(e.id)}h
+        </div>
+        ${isAdmin ? `<div class="emp-actions">
+          <button class="btn btn-ghost btn-sm" onclick="editEmployee(${e.id})">✏</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteEmployee(${e.id})">✕</button>
+        </div>` : ''}
+      </div>
+      <div style="display:flex;gap:16px;width:100%;padding:10px 0 0;border-top:1px solid var(--border);">
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">MATURATO</div>
+          <div style="font-size:1.3rem;font-family:serif;color:var(--accent4)">${maturato}GG</div>
+          ${isAdmin ? `<button onclick="editVoce(${e.id},'maturato',${maturato})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">GODUTO</div>
+          <div style="font-size:1.3rem;font-family:serif;color:var(--accent2)">${fer}GG</div>
+          ${isAdmin ? `<button onclick="editVoce(${e.id},'goduto',${fer})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">RESIDUO</div>
+          <div style="font-size:1.3rem;font-family:serif;color:${residuo<5?'var(--danger)':'var(--accent3)'}">
+            ${residuo}GG
+          </div>
+          ${isAdmin ? `<button onclick="editVoce(${e.id},'residuo',${residuo})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">RESIDUO AP</div>
+          <div style="font-size:1.3rem;font-family:serif;color:var(--accent)">${e.residuoAP||0}GG</div>
+          ${isAdmin ? `<button onclick="editVoce(${e.id},'residuoAP',${e.residuoAP||0})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Modifica rapida voce ferie — gestisce tutte le voci
+const VOCE_LABELS = {
+  maturato: 'MATURATO',
+  goduto: 'GODUTO',
+  residuo: 'RESIDUO',
+  residuoAP: 'RESIDUO ANNO PRECEDENTE'
+};
+function editVoce(empId, voce, valoreCorrente) {
+  const e = empById(empId);
+  if(!e) return;
+  const label = VOCE_LABELS[voce] || voce.toUpperCase();
+  const val = prompt(`${label} PER ${empName(empId).toUpperCase()}\nINSERIRE IL VALORE IN GIORNI (ES. 3.5):`, valoreCorrente);
+  if(val === null) return;
+  const giorni = parseFloat(val);
+  if(isNaN(giorni) || giorni < 0) { notify('⚠ VALORE NON VALIDO'); return; }
+  if(voce === 'maturato') {
+    // Sovrascrive il maturato calcolato salvandolo manualmente
+    e.maturato_override = giorni;
+  } else if(voce === 'goduto') {
+    // Aggiusta i giorni goduti aggiungendo la differenza come rettifica
+    e.goduto_rettifica = giorni - countLeave(empId);
+  } else if(voce === 'residuo') {
+    // Residuo = maturato - goduto → aggiusta il maturato override
+    const goduto = countLeave(empId) + (e.goduto_rettifica||0);
+    e.maturato_override = giorni + goduto;
+  } else if(voce === 'residuoAP') {
+    e.residuoAP = giorni;
+  }
+  saveData();
+  // Ricarica la sezione attiva
+  const attiva = document.querySelector('.section.active');
+  if(attiva?.id === 'sec-dipendenti') renderEmployees();
+  else if(attiva?.id === 'sec-ferie') renderFerie();
+  notify(`✅ ${label} AGGIORNATO: ${giorni} GG`);
+}
+// Compatibilità legacy
+function editResAP(empId) { editVoce(empId,'residuoAP',empById(empId)?.residuoAP||0); }
+
+function colorByRole(role) {
+  const r = (role||'').toUpperCase();
+  if(r.includes('OSS')) return 'accent';
+  if(r.includes('AUSILI')) return 'accent3';
+  if(r.includes('SEGRET')) return 'accent4';
+  return 'accent2';
+}
+
+async function addEmployee() {
+  const n=document.getElementById('emp-name').value.trim(), s=document.getElementById('emp-surname').value.trim();
+  if(!n){notify('⚠ INSERISCI ALMENO IL NOME');return;}
+  const role=document.getElementById('emp-role').value||'—';
+
+
+  
+  const sediNuovo = ['ca-mantovani','ca-palazzo','casa-riposo','diurno']
+    .filter(function(s){ const el=document.getElementById('sede-'+s); return el&&el.checked; });
+  const newEmp={
+    id:++nextId, name:n, surname:s,
+    role:role,
+    level:document.getElementById('emp-level').value||'',
+    hours:+document.getElementById('emp-hours').value,
+    vacation:+document.getElementById('emp-vacation').value,
+    birthdate:document.getElementById('emp-birthdate').value||'',
+    hiredate:document.getElementById('emp-hiredate').value||'',
+    color:colorByRole(role),
+    sedi: sediNuovo,
+    
+  };
+  employees.push(newEmp);
+  await generateNewPin(newEmp.id, empName(newEmp.id));
+  ['emp-name','emp-surname','emp-role','emp-level','emp-birthdate','emp-hiredate'].forEach(id=>document.getElementById(id).value='');
+  
+
+
+  closeModal('modal-add-emp'); renderEmployees(); saveData(); notify('✅ DIPENDENTE AGGIUNTO');
+}
+function editEmployee(id) {
+  const e=empById(id);
+  const isAdmin = currentUser?.type==='admin';
+  document.getElementById('edit-emp-id').value=id;
+  document.getElementById('edit-emp-name').value=e.name;
+  document.getElementById('edit-emp-surname').value=e.surname||'';
+  document.getElementById('edit-emp-role').value=e.role;
+  document.getElementById('edit-emp-level').value=e.level||'';
+  document.getElementById('edit-emp-hours').value=e.hours;
+  document.getElementById('edit-emp-vacation').value=e.vacation;
+  document.getElementById('edit-emp-birthdate').value=e.birthdate||'';
+  document.getElementById('edit-emp-hiredate').value=e.hiredate||'';
+  document.getElementById('edit-emp-residuoAP').value=e.residuoAP||0;
+  ['ca-mantovani','ca-palazzo','casa-riposo','diurno'].forEach(function(s){
+    const el=document.getElementById('edit-sede-'+s);
+    if(el) el.checked = (e.sedi||[]).includes(s);
+  });
+  // BLOCCA campi sensibili per i dipendenti
+  const campiBloccati = ['edit-emp-name','edit-emp-surname','edit-emp-birthdate','edit-emp-level'];
+  campiBloccati.forEach(fid => {
+    const el = document.getElementById(fid);
+    if(el) {
+      el.readOnly = !isAdmin;
+      el.style.opacity = isAdmin ? '1' : '0.5';
+      el.style.cursor = isAdmin ? '' : 'not-allowed';
+      el.title = isAdmin ? '' : 'SOLO AMMINISTRATORI POSSONO MODIFICARE QUESTO CAMPO';
+    }
+  });
+  openModal('modal-edit-emp');
+}
+function saveEditEmployee() {
+  const id=+document.getElementById('edit-emp-id').value, e=empById(id);
+  const isAdmin2 = currentUser?.type==='admin';
+  // Campi modificabili da tutti
+  e.role=document.getElementById('edit-emp-role').value;
+  e.hours=+document.getElementById('edit-emp-hours').value;
+  e.hiredate=document.getElementById('edit-emp-hiredate').value;
+  // Campi bloccati: solo admin può modificarli
+  if(isAdmin2) {
+    e.name=document.getElementById('edit-emp-name').value;
+    e.surname=document.getElementById('edit-emp-surname').value;
+    e.level=document.getElementById('edit-emp-level').value;
+    e.birthdate=document.getElementById('edit-emp-birthdate').value;
+    e.vacation=+document.getElementById('edit-emp-vacation').value;
+    e.residuoAP=+(document.getElementById('edit-emp-residuoAP').value||0);
+  }
+  e.color=colorByRole(e.role);
+  e.sedi=['ca-mantovani','ca-palazzo','casa-riposo','diurno']
+    .filter(function(s){const el=document.getElementById('edit-sede-'+s);return el&&el.checked;});
+  closeModal('modal-edit-emp');
+  renderEmployees();
+  saveData();
+  notify('✅ DATI AGGIORNATI');
+}
+function deleteEmployee(id) {
+  if(!confirm('ELIMINARE IL DIPENDENTE?')) return;
+  employees=employees.filter(e=>e.id!==id); renderEmployees(); saveData(); notify('🗑 DIPENDENTE RIMOSSO');
+}
+
+function initCalendar() {
+  if(calYear!==undefined)return;
+  calYear=new Date().getFullYear();
+  calMonth=new Date().getMonth();
+  // Mostra hint su mobile
+  const hint = document.getElementById('mobile-cal-hint');
+  if(hint && window.innerWidth <= 768) hint.style.display = 'block';
+}
+function changeMonth(d) { calMonth+=d; if(calMonth<0){calMonth=11;calYear--;} if(calMonth>11){calMonth=0;calYear++;} renderCalendar(); }
+
+// Filtro sedi nel calendario mensile
+let selectedSede = null;
+
+function renderSedeChips() {
+  const el = document.getElementById('sede-sel-chips');
+  if (!el) return;
+  if (!currentUser || currentUser.type !== 'admin') { el.innerHTML=''; return; }
+  el.innerHTML = '';
+
+  const sedi = [
+    {id:null, label:'TUTTI'},
+    {id:'ca-mantovani', label:'C.A. MANTOVANI'},
+    {id:'casa-riposo',  label:'CASA DI RIPOSO'},
+    {id:'ca-palazzo',   label:'C.A. PALAZZO'},
+    {id:'diurno',       label:'DIURNO'},
+  ];
+
+  sedi.forEach(function(s) {
+    const sel = selectedSede === s.id;
+    const div = document.createElement('div');
+    div.className = 'chip';
+    div.textContent = s.label;
+    div.style.cssText = sel
+      ? 'background:var(--accent)22;color:var(--accent);border-color:var(--accent);font-weight:600;cursor:pointer;'
+      : 'opacity:0.6;cursor:pointer;';
+    div.addEventListener('click', function() {
+      selectedSede = s.id;
+      selectedEmpId = null;
+      renderSedeChips();
+      renderEmpChips();
+      renderCalendar();
+    });
+    el.appendChild(div);
+  });
+}
+
+function renderEmpChips() {
+  const el = document.getElementById('emp-sel-chips');
+  if(!el) return;
+  if(currentUser?.type !== 'admin') { el.innerHTML=''; return; }
+  el.innerHTML = '';
+  const NO_SHIFT = [10,11];
+  // Filtra per sede se selezionata
+  const sedeFiltro = selectedSede ? SEDI_CONFIG.find(s=>s.id===selectedSede) : null;
+  const empsFiltrati = DEFAULT_EMPLOYEES.filter(e => {
+    if(NO_SHIFT.includes(e.id)) return false;
+    if(sedeFiltro && sedeFiltro.ids.length > 0) return sedeFiltro.ids.includes(e.id);
+    return true;
+  });
+  empsFiltrati.forEach(function(e) {
+    const sel = selectedEmpId === e.id;
+    const col = COLORS[e.color] || 'var(--accent)';
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = empName(e.id);
+    chip.style.cssText = sel
+      ? 'background:'+col+'22;color:'+col+';border-color:'+col+';font-weight:600;'
+      : 'border-color:'+col+'44;';
+    chip.addEventListener('click', function() {
+      selectedEmpId = selectedEmpId === e.id ? null : e.id;
+      renderEmpChips();
+      renderCalendar();
+    });
+    el.appendChild(chip);
+  });
+}
+function selectEmp(id) { selectedEmpId=selectedEmpId===id?null:id; renderEmpChips(); renderCalendar(); }
+
+// ===== ASSEGNAZIONE RAPIDA (admin) =====
+let quickShift = null;
+
+function setQuickShift(type) {
+  quickShift = type;
+  // Aggiorna stile pulsanti
+  ['M','P','N','X','R'].forEach(k => {
+    const el = document.getElementById('qs-'+k);
+    if (!el) return;
+    el.style.opacity = (!type || type===k) ? '1' : '0.35';
+    el.style.transform = type===k ? 'scale(1.08)' : 'scale(1)';
+  });
+  const hint = document.getElementById('quick-shift-hint');
+  if (hint) hint.style.display = type ? 'block' : 'none';
+  const nullBtn = document.getElementById('qs-null');
+  if (nullBtn) nullBtn.style.opacity = type ? '1' : '0.4';
+}
+
+function handleQuickAssign(ds, day) {
+  // Se c'è un turno rapido selezionato e un dipendente selezionato → assegna direttamente
+  if (quickShift && selectedEmpId && currentUser?.type === 'admin') {
+    setShift(ds, selectedEmpId, quickShift);
+    return; // non aprire il pannello
+  }
+  // Altrimenti apri pannello normale
+  openDayPanel(ds, day);
+}
+
+function renderCalendar() {
+  const head = document.getElementById('cal-head');
+  const body = document.getElementById('cal-body');
+  const lbl  = document.getElementById('cal-month-label');
+  if(!head || !body) return;
+
+  if(lbl) lbl.textContent = MONTHS_IT[calMonth] + ' ' + calYear;
+  head.innerHTML = DAYS_IT.map(d => '<div class="cal-day-name">'+d+'</div>').join('');
+  body.innerHTML = '';
+
+  const NO_TURNI = [10, 11];
+  const emps = DEFAULT_EMPLOYEES.filter(function(e){ return !NO_TURNI.includes(e.id); });
+  const ORDINE = ['X','M','P','N','A','B','R'];
+
+  // Sedi con etichette e colori
+  // Legge le sedi dinamicamente dall'anagrafica
+  const SEDI = [
+    { label:'C.A.M',  color:'var(--accent)',  ids: getStrutturaIds('ca-mantovani') },
+    { label:'C.R.',   color:'var(--accent3)', ids: getStrutturaIds('casa-riposo')  },
+    { label:'PAL.',   color:'var(--accent4)', ids: getStrutturaIds('ca-palazzo')   },
+    { label:'DIU.',   color:'var(--accent2)', ids: getStrutturaIds('diurno')       },
+  ];
+
+  const primoGiorno = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
+  for(let i = 0; i < primoGiorno; i++) {
+    const v = document.createElement('div');
+    v.className = 'cal-day empty';
+    body.appendChild(v);
+  }
+
+  const oggi = new Date().toISOString().split('T')[0];
+  const giorni = new Date(calYear, calMonth+1, 0).getDate();
+
+  for(let d = 1; d <= giorni; d++) {
+    const dt = new Date(calYear, calMonth, d);
+    const ds = calYear+'-'+String(calMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const isOggi = ds === oggi;
+    const isWeekend = dt.getDay()===0 || dt.getDay()===6;
+
+    const dayDiv = document.createElement('div');
+    dayDiv.className = 'cal-day'+(isOggi?' today':'')+(isWeekend?' weekend':'');
+
+    const numDiv = document.createElement('div');
+    numDiv.className = 'day-num';
+    numDiv.textContent = d;
+    dayDiv.appendChild(numDiv);
+
+    // Per ogni sede mostra i dipendenti con turno
+    SEDI.forEach(function(sede) {
+      // Dipendenti di questa sede con turno assegnato oggi
+      const conTurno = emps
+        .filter(function(e){ return sede.ids.includes(e.id); })
+        .map(function(e){ return {e:e, t:getShift(ds,e.id)}; })
+        .filter(function(x){ return x.t && x.t!=='S'; })
+        .sort(function(a,b){
+          return (ORDINE.indexOf(a.t)<0?99:ORDINE.indexOf(a.t)) -
+                 (ORDINE.indexOf(b.t)<0?99:ORDINE.indexOf(b.t));
+        });
+
+      if(conTurno.length === 0) return;
+
+      // Etichetta sede
+      const sedeLabel = document.createElement('div');
+      sedeLabel.style.cssText = 'font-size:0.52rem;color:'+sede.color+';font-family:monospace;font-weight:700;margin-top:2px;';
+      sedeLabel.textContent = sede.label;
+      dayDiv.appendChild(sedeLabel);
+
+      conTurno.forEach(function(x) {
+        const t = x.t;
+        const bg = t==='R'?'var(--surface3)':(SHIFT_BG[t]||'transparent');
+        const fg = t==='R'?'var(--text3)':(SHIFT_FG[t]||'var(--text2)');
+        const row = document.createElement('div');
+        row.className = 'cal-shift-row';
+        row.innerHTML = '<span class="cal-shift-badge" style="background:'+bg+';color:'+fg+'">'+(SHIFT_HOURS[t]||t)+'</span>'+
+                        '<span class="cal-shift-name" style="color:'+fg+'">'+x.e.name+'</span>';
+        dayDiv.appendChild(row);
+      });
+    });
+
+    body.appendChild(dayDiv);
+  }
+}
+
+
+function openDayPanel(ds,dn) {
+  // Nel calendario mensile il click non fa nulla - solo lettura
+  // Lascio vuota per compatibilità
+}
+
+
+function setShift(ds,empId,type) {
+  if(!canEdit(ds)) { notify('⚠ NON HAI I PERMESSI'); return; }
+  shifts[ds+':'+empId] = type;
+  if(type==='N'){
+    const dt=new Date(ds+'T12:00:00'); dt.setDate(dt.getDate()+1);
+    const nxt=dt.toISOString().split('T')[0];
+    if(!shifts[nxt+':'+empId]||shifts[nxt+':'+empId]==='X') shifts[nxt+':'+empId]='X';
+    notify('🌙 NOTTE → SMONTANTE AUTOMATICO IL GIORNO DOPO');
+  } else { notify('📌 TURNO '+SHIFT_LABELS[type]+' ASSEGNATO'); }
+  saveData();
+  renderCalendar();
+  // Riapri il pannello con il modal corretto
+  const dn = parseInt(ds.split('-')[2],10);
+  openDayPanel(ds, dn);
+}
+
+function renderOT() {
+  document.getElementById('ot-body').innerHTML=overtimes.map(o=>`
+    <tr><td><span class="name">${empName(o.empId)}</span></td><td>${o.date}</td><td>${o.hours}h</td><td>${o.reason}</td>
+    <td><select class="chip" onchange="updateOTStatus(${o.id},this.value)" style="padding:3px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:inherit;border-radius:20px;cursor:pointer;">
+      <option${o.status==='In attesa'?' selected':''}>IN ATTESA</option><option${o.status==='Approvato'?' selected':''}>APPROVATO</option><option${o.status==='Rifiutato'?' selected':''}>RIFIUTATO</option>
+    </select></td><td><button class="btn btn-danger btn-sm" onclick="deleteOT(${o.id})">✕</button></td></tr>`
+  ).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px">NESSUNO STRAORDINARIO REGISTRATO</td></tr>';
+  document.getElementById('ot-summary').innerHTML=`<div class="emp-list">${employees.map(e=>{
+    const tot=overtimes.filter(o=>o.empId===e.id).reduce((a,b)=>a+b.hours,0);
+    return `<div class="emp-row"><div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]}">${empInitials(e)}</div>
+      <div class="emp-info"><div class="emp-name">${empName(e.id)}</div>
+        <div class="progress-bar"><div class="progress-fill fill-blue" style="width:${Math.min(tot/20*100,100)}%"></div></div></div>
+      <div class="emp-hours">${tot}h</div></div>`;
+  }).join('')}</div>`;
+}
+function addOvertime() {
+  const empId=+document.getElementById('ot-emp').value,date=document.getElementById('ot-date').value,hours=+document.getElementById('ot-hours').value,reason=document.getElementById('ot-reason').value;
+  if(!date||!hours){notify('⚠ Compila tutti i campi');return;}
+  overtimes.push({id:++nextId,empId,date,hours,reason,status:'IN ATTESA'});
+  closeModal('modal-add-ot'); renderOT(); saveData(); notify('✅ STRAORDINARIo registrato');
+}
+function updateOTStatus(id,status){const o=overtimes.find(x=>x.id===id);if(o){o.status=status;saveData();notify('💾 STATO AGGIORNATO');}}
+function deleteOT(id){overtimes=overtimes.filter(o=>o.id!==id);renderOT();saveData();notify('🗑 RIMOSSO');}
+
+function openModalLeave(tipo) {
+  // Popola select dipendenti
+  fillEmpSelect('leave-emp');
+  // Se dipendente loggato, preseleziona sé stesso
+  if(currentUser && currentUser.type === 'employee' && currentUser.empId) {
+    const sel = document.getElementById('leave-emp');
+    if(sel) sel.value = currentUser.empId;
+  }
+  openModal('modal-add-leave');
+  // Preseleziona tipo
+  const sel = document.getElementById('leave-type');
+  if(sel) {
+    for(let i=0;i<sel.options.length;i++){
+      if(sel.options[i].value===tipo){ sel.selectedIndex=i; break; }
+    }
+  }
+}
+
+// ===== FERIE =====
+// Struttura dati leaves: {id, empId, from, to, days, status}
+// status: 'IN ATTESA' | 'APPROVATO' | 'RIFIUTATO'
+// Su ogni dipendente: residuoAP (giorni anno precedente), godutoManuale (override goduto)
+
+function calcolaFerieMaturate(emp) {
+  // Override manuale da parte dell'admin
+  if(emp.maturato_override !== undefined && emp.maturato_override !== null) return emp.maturato_override;
+
+  // Formula AGIDAE: 2,75 giorni per ogni mese completato
+  // Mese corrente: maturazione proporzionale ai giorni trascorsi
+  const ferieAnnue = emp.vacation || 33;
+  const meseRate = ferieAnnue / 12; // 2.75 per mese
+
+  const oggi = new Date(); oggi.setHours(0,0,0,0);
+  const annoCorrente = oggi.getFullYear();
+
+  // Data inizio maturazione
+  let inizio = new Date(annoCorrente, 0, 1); // 1 gennaio
+  if(emp.hiredate) {
+    const ass = new Date(emp.hiredate); ass.setHours(0,0,0,0);
+    if(ass.getFullYear() > annoCorrente) return 0;
+    if(ass.getFullYear() === annoCorrente) inizio = ass;
+  }
+
+  // Mesi completati dall'inizio maturazione
+  const meseInizio = inizio.getMonth();    // 0-11
+  const meseOggi   = oggi.getMonth();      // 0-11
+  const giornoInizio = inizio.getDate();   // 1-31
+  const giornoOggi   = oggi.getDate();     // 1-31
+
+  // Mesi interi completati
+  let mesiCompletati = meseOggi - meseInizio;
+  if(giornoOggi < giornoInizio) mesiCompletati--; // mese corrente non ancora completato
+  if(mesiCompletati < 0) mesiCompletati = 0;
+
+  // Maturato dai mesi completati
+  const maturatoCerto = mesiCompletati * meseRate;
+
+  // Quota proporzionale del mese in corso
+  const inizioMeseCorrente = new Date(oggi.getFullYear(), oggi.getMonth(), 1);
+  const fineStatoCorrente  = new Date(oggi.getFullYear(), oggi.getMonth()+1, 0);
+  const giorniMese = fineStatoCorrente.getDate();
+  // Giorni trascorsi nel mese corrente dal punto di vista della maturazione
+  const inizioMaturazioneMese = mesiCompletati === 0 ? inizio : inizioMeseCorrente;
+  const giorniPassatiMese = Math.floor((oggi - inizioMaturazioneMese) / 86400000) + 1;
+  const quotaMese = Math.round((meseRate / giorniMese) * giorniPassatiMese * 100) / 100;
+
+  const totale = Math.min(Math.round((maturatoCerto + quotaMese) * 100) / 100, ferieAnnue);
+  return totale;
+}
+
+function countLeave(empId) {
+  // Conta giorni APPROVATI nell'anno corrente
+  return leaves.filter(function(l) {
+    return l.empId === empId &&
+           (l.status === 'APPROVATO' || l.status === 'Approvato') &&
+           (l.type === 'Ferie' || l.type === 'FERIE');
+  }).reduce(function(a,l){ return a + (l.days||0); }, 0);
+}
+
+function renderFerie() {
+  const isAdmin = currentUser && currentUser.type === 'admin';
+  const myId = currentUser ? currentUser.empId : null;
+
+  // Filtra per ruolo
+  const mieFerie = leaves.filter(function(l) {
+    return (l.type==='Ferie'||l.type==='FERIE') && (isAdmin || l.empId===myId);
+  });
+
+  // === BOX IN ATTESA ===
+  const attesaList = document.getElementById('ferie-attesa-list');
+  if(attesaList) {
+    const attesa = mieFerie.filter(function(l){ return l.status==='IN ATTESA'; });
+    if(attesa.length === 0) {
+      attesaList.innerHTML = '<div style="color:var(--text3);font-size:0.85rem;">✅ Nessuna richiesta in attesa</div>';
+    } else {
+      attesaList.innerHTML = '';
+      attesa.forEach(function(l) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;';
+        const nome = isAdmin ? '<b style="color:var(--accent)">'+empName(l.empId)+'</b> — ' : '';
+        row.innerHTML = '<div><div style="font-weight:600;">'+nome+l.from+' → '+l.to+'</div><div style="font-size:0.78rem;color:var(--text3);">'+l.days+' giorni lavorativi</div></div>';
+        const btns = document.createElement('div');
+        btns.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
+        btns.innerHTML = '<span style="background:rgba(249,199,79,0.2);color:var(--accent4);border:1px solid var(--accent4);border-radius:20px;padding:3px 10px;font-size:0.75rem;">⏳ IN ATTESA</span>';
+        if(isAdmin) {
+          const ok = document.createElement('button');
+          ok.textContent = '✓ APPROVA';
+          ok.style.cssText = 'background:rgba(67,232,160,0.2);color:var(--accent3);border:1px solid var(--accent3);border-radius:20px;padding:3px 10px;font-size:0.75rem;cursor:pointer;';
+          ok.addEventListener('click', (function(lid){ return function(){ approvaFerie(lid); }; })(l.id));
+          const no = document.createElement('button');
+          no.textContent = '✕ RIFIUTA';
+          no.style.cssText = 'background:rgba(255,77,109,0.2);color:var(--danger);border:1px solid var(--danger);border-radius:20px;padding:3px 10px;font-size:0.75rem;cursor:pointer;';
+          no.addEventListener('click', (function(lid){ return function(){ rifiutaFerie(lid); }; })(l.id));
+          btns.appendChild(ok);
+          btns.appendChild(no);
+        }
+        row.appendChild(btns);
+        attesaList.appendChild(row);
+      });
+    }
+  }
+
+  // === SALDO PER DIPENDENTE ===
+  const saldoList = document.getElementById('ferie-saldo-list');
+  if(saldoList) {
+    const empsToShow = isAdmin ? employees.filter(function(e){ return e.id!==10&&e.id!==11; })
+                               : employees.filter(function(e){ return e.id===myId; });
+    saldoList.innerHTML = '';
+    empsToShow.forEach(function(e) {
+      const maturato  = calcolaFerieMaturate(e);
+      const residuoAP = e.residuoAP || 0;
+      const goduto    = e.goduto_override !== undefined ? e.goduto_override : countLeave(e.id);
+      // Scala prima anno precedente poi anno corrente
+      const godutoAP   = Math.min(goduto, residuoAP);
+      const godutoCorr = Math.max(0, goduto - godutoAP);
+      const residuoAPrim  = Math.max(0, residuoAP - godutoAP);
+      const residuoCorr   = Math.max(0, maturato - godutoCorr);
+      const totaleResiduo = residuoAPrim + residuoCorr;
+
+      const row = document.createElement('div');
+      row.className = 'emp-row';
+      row.style.cssText = 'flex-direction:column;align-items:flex-start;gap:10px;padding:14px 0;border-bottom:1px solid var(--border);';
+      row.innerHTML =
+        '<div style="display:flex;align-items:center;gap:12px;">'+
+          '<div class="avatar" style="background:'+COLORS[e.color]+'22;color:'+COLORS[e.color]+'">'+empInitials(e)+'</div>'+
+          '<div><div class="emp-name">'+empName(e.id)+'</div><div class="emp-role">'+e.role+'</div></div>'+
+        '</div>'+
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;width:100%;">'+
+          // MATURATO ANNO CORRENTE
+          '<div style="flex:1;min-width:100px;background:var(--surface2);border-radius:10px;padding:10px;text-align:center;">'+
+            '<div style="font-size:0.7rem;color:var(--text3);margin-bottom:4px;">MATURATO ANNO</div>'+
+            '<div style="font-size:1.4rem;font-weight:700;color:var(--accent4);">'+maturato+'</div>'+
+            '<div style="font-size:0.7rem;color:var(--text3);">giorni</div>'+
+            (isAdmin?'<button data-emp="'+e.id+'" data-campo="maturato" class="ferie-edit-btn" style="margin-top:6px;font-size:0.7rem;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;">✏ modifica</button>':'')+
+          '</div>'+
+          // ANNO PRECEDENTE
+          '<div style="flex:1;min-width:100px;background:var(--surface2);border-radius:10px;padding:10px;text-align:center;">'+
+            '<div style="font-size:0.7rem;color:var(--text3);margin-bottom:4px;">ANNO PREC. RESIDUO</div>'+
+            '<div style="font-size:1.4rem;font-weight:700;color:var(--accent3);">'+residuoAPrim+'</div>'+
+            '<div style="font-size:0.7rem;color:var(--text3);">giorni</div>'+
+            (isAdmin?'<button data-emp="'+e.id+'" data-campo="residuoAP" class="ferie-edit-btn" style="margin-top:6px;font-size:0.7rem;background:transparent;border:1px solid var(--accent3);color:var(--accent3);border-radius:6px;padding:2px 8px;cursor:pointer;">✏ inserisci</button>':'')+
+          '</div>'+
+          // GODUTO
+          '<div style="flex:1;min-width:100px;background:var(--surface2);border-radius:10px;padding:10px;text-align:center;">'+
+            '<div style="font-size:0.7rem;color:var(--text3);margin-bottom:4px;">GODUTO</div>'+
+            '<div style="font-size:1.4rem;font-weight:700;color:var(--accent2);">'+goduto+'</div>'+
+            '<div style="font-size:0.7rem;color:var(--text3);">giorni</div>'+
+            (isAdmin?'<button data-emp="'+e.id+'" data-campo="goduto" class="ferie-edit-btn" style="margin-top:6px;font-size:0.7rem;background:transparent;border:1px solid var(--accent2);color:var(--accent2);border-radius:6px;padding:2px 8px;cursor:pointer;">✏ modifica</button>':'')+
+          '</div>'+
+          // RESIDUO TOTALE
+          '<div style="flex:1;min-width:100px;background:var(--surface2);border-radius:10px;padding:10px;text-align:center;">'+
+            '<div style="font-size:0.7rem;color:var(--text3);margin-bottom:4px;">RESIDUO TOTALE</div>'+
+            '<div style="font-size:1.4rem;font-weight:700;color:'+(totaleResiduo<0?'var(--danger)':'var(--accent)')+';">'+totaleResiduo+'</div>'+
+            '<div style="font-size:0.7rem;color:var(--text3);">giorni</div>'+
+          '</div>'+
+        '</div>';
+      saldoList.appendChild(row);
+    });
+    // Event delegation per bottoni modifica
+    saldoList.querySelectorAll('.ferie-edit-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        editFerie(+this.getAttribute('data-emp'), this.getAttribute('data-campo'));
+      });
+    });
+  }
+
+  // === STORICO ===
+  const storico = document.getElementById('ferie-storico-body');
+  if(storico) {
+    const lista = mieFerie.sort(function(a,b){ return b.from > a.from ? 1 : -1; });
+    if(lista.length === 0) {
+      storico.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:20px;">Nessuna richiesta</td></tr>';
+    } else {
+      storico.innerHTML = lista.map(function(l) {
+        const col = l.status==='APPROVATO'?'var(--accent3)':l.status==='RIFIUTATO'?'var(--danger)':'var(--accent4)';
+        return '<tr>'+
+          '<td><span class="name">'+empName(l.empId)+'</span></td>'+
+          '<td>'+l.from+'</td><td>'+l.to+'</td><td>'+l.days+'GG</td>'+
+          '<td><span style="color:'+col+';font-weight:600;">'+l.status+'</span></td>'+
+          '<td>'+(isAdmin?'<button class="btn btn-danger btn-sm" onclick="eliminaFerie('+l.id+')">✕</button>':'')+'</td>'+
+          '</tr>';
+      }).join('');
+    }
+  }
+
+}
+
+function approvaFerie(id) {
+  const l = leaves.find(function(x){ return x.id===id; });
+  if(l) { l.status='APPROVATO'; saveData(); renderFerie(); notify('✅ FERIE APPROVATE'); }
+}
+
+function rifiutaFerie(id) {
+  const l = leaves.find(function(x){ return x.id===id; });
+  if(l) { l.status='RIFIUTATO'; saveData(); renderFerie(); notify('❌ FERIE RIFIUTATE'); }
+}
+
+function eliminaFerie(id) {
+  leaves = leaves.filter(function(l){ return l.id!==id; });
+  saveData(); renderFerie(); notify('🗑 RICHIESTA ELIMINATA');
+}
+
+function editFerie(empId, campo) {
+  const e = empById(empId);
+  if(!e) return;
+  let valAttuale = '';
+  if(campo==='maturato') valAttuale = e.maturato_override !== undefined ? e.maturato_override : calcolaFerieMaturate(e);
+  else if(campo==='residuoAP') valAttuale = e.residuoAP || 0;
+  else if(campo==='goduto') valAttuale = e.goduto_override !== undefined ? e.goduto_override : countLeave(empId);
+  const label = campo==='maturato'?'Giorni maturati anno corrente':campo==='residuoAP'?'Residuo anno precedente':'Giorni goduti (override)';
+  const val = prompt(empName(empId)+' — '+label+':', valAttuale);
+  if(val === null) return;
+  const num = parseFloat(val);
+  if(isNaN(num)) { notify('⚠ Valore non valido'); return; }
+  if(campo==='maturato') e.maturato_override = num;
+  else if(campo==='residuoAP') e.residuoAP = num;
+  else if(campo==='goduto') e.goduto_override = num;
+  saveData(); renderFerie(); notify('✅ VALORE AGGIORNATO');
+}
+
+function openModalFerie() {
+  // Popola dipendenti
+  const sel = document.getElementById('leave-emp');
+  if(sel) {
+    const NO = [10,11];
+    sel.innerHTML = employees.filter(function(e){ return !NO.includes(e.id); })
+      .map(function(e){ return '<option value="'+e.id+'">'+empName(e.id)+'</option>'; }).join('');
+    if(currentUser && currentUser.type==='employee' && currentUser.empId) sel.value = currentUser.empId;
+  }
+  openModal('modal-add-leave');
+}
+
+function addLeave() {
+  const empId = +document.getElementById('leave-emp').value;
+  const from  = document.getElementById('leave-from').value;
+  const to    = document.getElementById('leave-to').value;
+  if(!empId){ notify('⚠ Seleziona dipendente'); return; }
+  if(!from||!to||from>to){ notify('⚠ Date non valide'); return; }
+  const giorni = businessDays(from, to);
+  leaves.push({ id:++nextId, empId:empId, from:from, to:to, days:giorni, type:'Ferie', status:'IN ATTESA' });
+  closeModal('modal-add-leave');
+  saveData();
+  renderFerie();
+  notify('✅ RICHIESTA INVIATA — IN ATTESA DI CONVALIDA');
+}
+
+// Compatibilità vecchie chiamate
+function updateLeaveStatus(id,val){ const l=leaves.find(function(x){return x.id===id;}); if(l){l.status=val;saveData();renderFerie();} }
+function deleteLeave(id){ eliminaFerie(id); }
+
+
+
+function renderPermessiROL() {
+  const isAdmin = currentUser?.type==='admin';
+  const empFilter = isAdmin ? null : currentUser?.empId;
+  // Guard: assicura che rolRequests esista
+  if(!rolRequests) rolRequests = [];
+
+  // Saldo ROL
+  const empList = isAdmin ? employees : employees.filter(e=>e.id===empFilter);
+  document.getElementById('rol-summary').innerHTML=`<div class="emp-list">${empList.map(e=>{
+    const totale=calcROLAnnue(e), goduto=countROLGoduto(e.id), residuo=Math.round((totale-goduto)*10)/10;
+    const pct=totale>0?Math.min(goduto/totale*100,100):0;
+    return `<div class="emp-row" style="flex-direction:column;gap:8px;">
+      <div style="display:flex;align-items:center;gap:12px;width:100%">
+        <div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]}">${empInitials(e)}</div>
+        <div class="emp-info"><div class="emp-name">${empName(e.id)}</div>
+          <div class="emp-role">${e.role} · ${e.hours}H/SETT</div></div>
+      </div>
+      <div style="display:flex;gap:12px;width:100%;padding:8px 0 0;border-top:1px solid var(--border);">
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.7rem;color:var(--text3);font-family:monospace;text-transform:uppercase;">TOT. ROL ANNUO</div>
+          <div style="font-size:1.2rem;font-family:serif;color:var(--accent4)">${totale}H</div>
+          ${isAdmin ? `<button onclick="editVoceROL(${e.id},'totale',${totale})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.7rem;color:var(--text3);font-family:monospace;text-transform:uppercase;">GODUTO</div>
+          <div style="font-size:1.2rem;font-family:serif;color:var(--accent2)">${goduto}H</div>
+          ${isAdmin ? `<button onclick="editVoceROL(${e.id},'goduto',${goduto})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+        <div style="text-align:center;flex:1;">
+          <div style="font-size:0.7rem;color:var(--text3);font-family:monospace;text-transform:uppercase;">RESIDUO</div>
+          <div style="font-size:1.2rem;font-family:serif;color:${residuo<1?'var(--danger)':'var(--accent3)'}">${residuo}H</div>
+          ${isAdmin ? `<button onclick="editVoceROL(${e.id},'residuo',${residuo})" style="font-size:0.7rem;background:rgba(124,115,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:2px 8px;cursor:pointer;margin-top:4px;">✏ MODIFICA</button>` : ''}
+        </div>
+      </div>
+      <div class="progress-bar" style="width:100%"><div class="progress-fill" style="width:${pct}%;background:${pct>80?'var(--danger)':'var(--accent3)'}"></div></div>
+    </div>`;
+  }).join('')}</div>`;
+
+  // Lista richieste
+  const reqs = isAdmin ? rolRequests : rolRequests.filter(r=>r.empId===empFilter);
+  document.getElementById('rol-body').innerHTML = reqs.map(r=>`
+    <tr><td><span class="name">${empName(r.empId)}</span></td>
+    <td>${r.data}</td>
+    <td>${r.tipo==='GIORNO'?'1 GG':r.ore+'H'}</td>
+    <td><span class="badge badge-blue">${r.tipo}</span></td>
+    <td>${r.motivo}</td>
+    <td>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="width:12px;height:12px;border-radius:50%;flex-shrink:0;background:${r.stato==='APPROVATO'?'#43e8a0':r.stato==='RIFIUTATO'?'#ff4d6d':'#f9c74f'};box-shadow:0 0 6px ${r.stato==='APPROVATO'?'rgba(67,232,160,0.6)':r.stato==='RIFIUTATO'?'rgba(255,77,109,0.6)':'rgba(249,199,79,0.4)'};"></div>
+        ${isAdmin ? `<select class="chip" onchange="updateROLStatus(${r.id},this.value)" style="padding:3px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:inherit;border-radius:20px;cursor:pointer;">
+          <option${r.stato==='IN ATTESA'?' selected':''}>IN ATTESA</option>
+          <option${r.stato==='APPROVATO'?' selected':''}>APPROVATO</option>
+          <option${r.stato==='RIFIUTATO'?' selected':''}>RIFIUTATO</option>
+        </select>` : `<span style="font-size:0.82rem;font-weight:600;color:${r.stato==='APPROVATO'?'var(--accent3)':r.stato==='RIFIUTATO'?'var(--danger)':'var(--accent4)'}">${r.stato}</span>`}
+      </div>
+    </td>
+    <td>${isAdmin?`<button class="btn btn-danger btn-sm" onclick="deleteROL(${r.id})">✕</button>`:''}</td></tr>`
+  ).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:24px">NESSUNA RICHIESTA ROL</td></tr>';
+
+}
+
+function addROL() {
+  const empId=+document.getElementById('rol-emp').value;
+  const data=document.getElementById('rol-date').value;
+  const tipo=document.getElementById('rol-tipo').value;
+  const ore=tipo==='GIORNO'?8:+(document.getElementById('rol-ore').value);
+  const motivo=document.getElementById('rol-motivo').value;
+  if(!data){notify('⚠ INSERISCI LA DATA');return;}
+  const e=empById(empId);
+  const residuo=calcROLAnnue(e)-countROLGoduto(empId);
+  if(ore>residuo){notify(`⚠ ORE INSUFFICIENTI — RESIDUO: ${residuo}H`);return;}
+  rolRequests.push({id:++nextId,empId,data,tipo,ore,motivo,stato:'IN ATTESA'});
+  closeModal('modal-richiesta-rol');
+  saveData(); renderPermessiROL();
+  notify('✅ RICHIESTA ROL INVIATA — IN ATTESA DI APPROVAZIONE');
+}
+function updateROLStatus(id,stato){const r=rolRequests.find(x=>x.id===id);if(r){r.stato=stato;saveData();renderPermessiROL();notify('💾 STATO AGGIORNATO');}}
+function deleteROL(id){rolRequests=rolRequests.filter(r=>r.id!==id);saveData();renderPermessiROL();notify('🗑 RIMOSSA');}
+
+// ===== PIANO ANNUALE FERIE =====
+let pianoFerie = [];
+
+function renderPianoFerie() {
+  const isAdmin = currentUser?.type==='admin';
+  // Tabella periodi
+  document.getElementById('piano-ferie-body').innerHTML = pianoFerie.map(p=>`
+    <tr>
+      <td><span class="name">${empName(p.empId)}</span></td>
+      <td>${p.from}</td><td>${p.to}</td>
+      <td>${businessDays(p.from,p.to)}GG</td>
+      <td>${p.note||'—'}</td>
+      <td>${isAdmin?`<button class="btn btn-danger btn-sm" onclick="deletePianoFerie(${p.id})">✕</button>`:''}</td>
+    </tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px">NESSUN PERIODO PIANIFICATO</td></tr>';
+
+  // Griglia annuale per dipendente
+  const mesi = MONTHS_IT.slice(0,12);
+  document.getElementById('piano-ferie-grid').innerHTML=`
+    <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:0.78rem;min-width:900px;">
+      <thead><tr style="background:var(--surface2);">
+        <th style="padding:8px 12px;text-align:left;font-family:monospace;font-size:0.68rem;color:var(--text2);border-bottom:1px solid var(--border);position:sticky;left:0;background:var(--surface2);">DIPENDENTE</th>
+        ${mesi.map(m=>`<th style="padding:8px 6px;text-align:center;font-family:monospace;font-size:0.65rem;color:var(--text2);border-bottom:1px solid var(--border);">${m.substring(0,3)}</th>`).join('')}
+      </tr></thead>
+      <tbody>${employees.map(e=>{
+        return `<tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:8px 12px;font-weight:600;color:var(--text);position:sticky;left:0;background:var(--surface);white-space:nowrap;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:8px;height:8px;border-radius:50%;background:${COLORS[e.color]};flex-shrink:0;"></div>
+              ${empName(e.id)}
+            </div>
+          </td>
+          ${mesi.map((m,mi)=>{
+            const giorni = pianoFerie
+              .filter(p=>p.empId===e.id && new Date(p.from).getMonth()===mi)
+              .reduce((a,p)=>a+businessDays(p.from,p.to),0);
+            return `<td style="padding:6px;text-align:center;">
+              ${giorni>0?`<span style="background:${COLORS[e.color]}22;color:${COLORS[e.color]};border-radius:6px;padding:2px 6px;font-weight:700;font-size:0.75rem;">${giorni}GG</span>`:'<span style="color:var(--text3);">—</span>'}
+            </td>`;
+          }).join('')}
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+
+}
+
+function addPianoFerie() {
+  const empId=+document.getElementById('piano-emp').value;
+  const from=document.getElementById('piano-from').value;
+  const to=document.getElementById('piano-to').value;
+  const note=document.getElementById('piano-note').value;
+  if(!from||!to||from>to){notify('⚠ DATE NON VALIDE');return;}
+  pianoFerie.push({id:++nextId,empId,from,to,note});
+  closeModal('modal-piano-ferie');
+  saveData(); renderPianoFerie();
+  notify('✅ PERIODO FERIE AGGIUNTO');
+}
+function deletePianoFerie(id){pianoFerie=pianoFerie.filter(p=>p.id!==id);saveData();renderPianoFerie();notify('🗑 RIMOSSO');}
+
+// ===== SEGRETERIA =====
+const GIORNI_SETTIMANA = ['LUNEDÌ','MARTEDÌ','MERCOLEDÌ','GIOVEDÌ','VENERDÌ','SABATO','DOMENICA'];
+
+// Personale segreteria: Bonetti (id:11) di default
+let segreteriPersonaleIds = [11];
+
+// Orari default segreteria
+let orariSegreteria = [
+  { giorno: 'LUNEDÌ',    aperto: true,  dalle: '08:30', alle: '13:30' },
+  { giorno: 'MARTEDÌ',   aperto: true,  dalle: '11:30', alle: '18:30' },
+  { giorno: 'MERCOLEDÌ', aperto: true,  dalle: '08:30', alle: '13:30' },
+  { giorno: 'GIOVEDÌ',   aperto: true,  dalle: '11:30', alle: '18:30' },
+  { giorno: 'VENERDÌ',   aperto: true,  dalle: '08:30', alle: '13:30' },
+  { giorno: 'SABATO',    aperto: true,  dalle: '09:00', alle: '12:00' },
+  { giorno: 'DOMENICA',  aperto: false, dalle: '',      alle: '' },
+];
+
+function renderSegreteria() {
+  const isAdmin = currentUser?.type === 'admin';
+  // Guard: assicura che orariSegreteria esista
+  if(!orariSegreteria || orariSegreteria.length === 0) {
+    orariSegreteria = [
+      {giorno:'LUNEDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+      {giorno:'MARTEDÌ',aperto:true,dalle:'11:30',alle:'18:30'},
+      {giorno:'MERCOLEDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+      {giorno:'GIOVEDÌ',aperto:true,dalle:'11:30',alle:'18:30'},
+      {giorno:'VENERDÌ',aperto:true,dalle:'08:30',alle:'13:30'},
+      {giorno:'SABATO',aperto:true,dalle:'09:00',alle:'12:00'},
+      {giorno:'DOMENICA',aperto:false,dalle:'',alle:''}
+    ];
+  }
+  // Griglia orari
+  const grid = document.getElementById('orari-segreteria-grid');
+  if(!grid) return;
+  grid.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">
+    ${orariSegreteria.map((o,i) => `
+      <div style="background:var(--surface2);border:1px solid ${o.aperto?'var(--border)':'var(--surface3)'};border-radius:14px;padding:18px;${!o.aperto?'opacity:0.5':''}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div style="font-family:monospace;font-size:0.8rem;font-weight:700;color:${o.aperto?'var(--text)':'var(--text3)'};">${o.giorno}</div>
+          ${isAdmin ? `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.78rem;color:var(--text3);">
+            <input type="checkbox" id="aperto-${i}" ${o.aperto?'checked':''} onchange="toggleGiornoSeg(${i})" style="cursor:pointer;">
+            APERTO
+          </label>` : `<span style="font-size:0.75rem;color:${o.aperto?'var(--accent3)':'var(--danger)'};font-family:monospace;">${o.aperto?'● APERTO':'● CHIUSO'}</span>`}
+        </div>
+        ${o.aperto ? `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="flex:1;">
+              <div style="font-size:0.68rem;color:var(--text3);font-family:monospace;margin-bottom:4px;">DALLE</div>
+              ${isAdmin
+                ? `<input type="time" id="dalle-${i}" value="${o.dalle}" style="width:100%;background:var(--surface3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 10px;font-size:0.95rem;font-family:monospace;">`
+                : `<div style="font-size:1.4rem;font-family:serif;color:var(--accent)">${o.dalle}</div>`}
+            </div>
+            <div style="color:var(--text3);font-size:1.2rem;margin-top:16px;">→</div>
+            <div style="flex:1;">
+              <div style="font-size:0.68rem;color:var(--text3);font-family:monospace;margin-bottom:4px;">ALLE</div>
+              ${isAdmin
+                ? `<input type="time" id="alle-${i}" value="${o.alle}" style="width:100%;background:var(--surface3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 10px;font-size:0.95rem;font-family:monospace;">`
+                : `<div style="font-size:1.4rem;font-family:serif;color:var(--accent)">${o.alle}</div>`}
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:0.75rem;color:var(--text3);text-align:center;">
+            ${o.dalle && o.alle ? `ORE TOTALI: ${calcolaOreGiorno(o.dalle, o.alle)}H` : ''}
+          </div>
+        ` : `<div style="text-align:center;color:var(--text3);font-size:0.85rem;padding:8px 0;">CHIUSO</div>`}
+      </div>`).join('')}
+  </div>`;
+
+  // Personale segreteria
+  // Personale segreteria: Bonetti (id:11) + eventuali aggiunte
+  const segPersonale = employees.filter(e => segreteriPersonaleIds.includes(e.id));
+  const isAdminSeg = currentUser?.type==='admin';
+  document.getElementById('segreteria-personale').innerHTML = segPersonale.length > 0
+    ? `<div class="emp-list">${segPersonale.map(e=>`
+        <div class="emp-row">
+          <div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]}">${empInitials(e)}</div>
+          <div class="emp-info">
+            <div class="emp-name">${empName(e.id)}</div>
+            <div class="emp-role">${e.role} · LIV. ${e.level||'—'} · ${e.hours}H/SETT</div>
+          </div>
+          ${isAdminSeg ? `<button class="btn btn-danger btn-sm" onclick="removePersonaleSegreteria(${e.id})">✕</button>` : ''}
+        </div>`).join('')}</div>`
+    : `<div style="text-align:center;padding:24px;color:var(--text3);">NESSUN PERSONALE ASSEGNATO</div>`;
+
+  // Popola select nel modal
+  const selSeg = document.getElementById('seg-add-emp');
+  if(selSeg) {
+    selSeg.innerHTML = employees
+      .filter(e=>!segreteriPersonaleIds.includes(e.id))
+      .map(e=>`<option value="${e.id}">${empName(e.id)} — ${e.role}</option>`).join('');
+  }
+
+}
+
+function calcolaOreGiorno(dalle, alle) {
+  if(!dalle || !alle) return 0;
+  const [h1,m1] = dalle.split(':').map(Number);
+  const [h2,m2] = alle.split(':').map(Number);
+  const minuti = (h2*60+m2) - (h1*60+m1);
+  return Math.round(minuti/60*10)/10;
+}
+
+function toggleGiornoSeg(i) {
+  orariSegreteria[i].aperto = document.getElementById('aperto-'+i).checked;
+  renderSegreteria();
+}
+
+function addPersonaleSegreteria() {
+  const empId = +document.getElementById('seg-add-emp').value;
+  if(!empId) return;
+  if(!segreteriPersonaleIds.includes(empId)) {
+    segreteriPersonaleIds.push(empId);
+    saveData();
+    renderSegreteria();
+    notify('✅ PERSONALE AGGIUNTO ALLA SEGRETERIA');
+  }
+  closeModal('modal-add-seg-personale');
+}
+
+function removePersonaleSegreteria(empId) {
+  if(empId === 11) { notify('⚠ BONETTI NON PUÒ ESSERE RIMOSSA DALLA SEGRETERIA'); return; }
+  segreteriPersonaleIds = segreteriPersonaleIds.filter(id=>id!==empId);
+  saveData();
+  renderSegreteria();
+  notify('🗑 PERSONALE RIMOSSO DALLA SEGRETERIA');
+}
+
+function saveOrariSegreteria() {
+  // Legge i valori dagli input
+  orariSegreteria.forEach((o,i) => {
+    const dalleEl = document.getElementById('dalle-'+i);
+    const alleEl = document.getElementById('alle-'+i);
+    if(dalleEl) o.dalle = dalleEl.value;
+    if(alleEl) o.alle = alleEl.value;
+  });
+  saveData();
+  renderSegreteria();
+  notify('✅ ORARI SEGRETERIA SALVATI');
+}
+
+function renderDASHBOARD() {
+  if(currentUser?.type !== 'admin') { renderDASHBOARDEmployee(); return; }
+
+  // Calcola mese PRECEDENTE automaticamente
+  const now = new Date();
+  const prevYear  = now.getMonth() === 0 ? now.getFullYear()-1 : now.getFullYear();
+  const prevMonth = now.getMonth() === 0 ? 11 : now.getMonth()-1;
+  const wd = workDaysInMonth(prevYear, prevMonth);
+  const prevLabel = `${MONTHS_IT[prevMonth]} ${prevYear}`;
+
+  // Filtra straordinari e ferie del mese precedente
+  const prevStr = `${String(prevYear)}-${String(prevMonth+1).padStart(2,'0')}`;
+  const otMese  = overtimes.filter(o=>o.date && o.date.startsWith(prevStr) && (o.status==='Approvato'||o.status==='APPROVATO'));
+  const ferMese = leaves.filter(l=>l.from && l.from.startsWith(prevStr) && (l.type==='Ferie'||l.type==='FERIE'));
+  const permMese= leaves.filter(l=>l.from && l.from.startsWith(prevStr) && (l.type==='Permesso'||l.type==='PERMESSO'||l.type==='Malattia'||l.type==='MALATTIA'));
+
+  const totOT  = otMese.reduce((a,b)=>a+b.hours,0);
+  const totFer = ferMese.reduce((a,b)=>a+b.days,0);
+  const totOre = Math.round(employees.reduce((a,e)=>a+e.hours/5*wd,0));
+
+  document.getElementById('dash-date-sub').textContent=`PANORAMICA — ${prevLabel}`;
+  document.getElementById('st-dip').textContent=employees.length;
+  document.getElementById('st-ore').textContent=totOre+'H';
+  document.getElementById('st-str').textContent=totOT+'H';
+  document.getElementById('st-fer').textContent=totFer+'GG';
+
+  // Tabella riepilogo per dipendente
+  document.getElementById('dash-emp-list').innerHTML=`
+    <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+      <thead><tr style="background:var(--surface2);">
+        <th style="padding:10px 14px;text-align:left;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);">DIPENDENTE</th>
+        <th style="padding:10px 14px;text-align:left;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);">RUOLO</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);">ORE CONTRATTO</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--accent3);border-bottom:1px solid var(--border);">STRAORDINARI</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--accent4);border-bottom:1px solid var(--border);">FERIE GG</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--accent2);border-bottom:1px solid var(--border);">PERMESSI GG</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--accent);border-bottom:1px solid var(--border);">FER. MATURATE</th>
+        <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.72rem;letter-spacing:1px;color:var(--danger);border-bottom:1px solid var(--border);">FER. RESIDUE</th>
+      </tr></thead>
+      <tbody>${employees.map(e=>{
+        const oreContr = Math.round(e.hours/5*wd);
+        const otDip = otMese.filter(o=>o.empId===e.id).reduce((a,b)=>a+b.hours,0);
+        const ferDip = ferMese.filter(l=>l.empId===e.id).reduce((a,b)=>a+b.days,0);
+        const permDip = permMese.filter(l=>l.empId===e.id).reduce((a,b)=>a+b.days,0);
+        const maturato = calcolaFerieMaturate(e);
+        const goduto = countLeave(e.id);
+        const residuo = Math.round((maturato - goduto)*100)/100;
+        return `<tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:11px 14px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]};width:32px;height:32px;font-size:0.8rem;flex-shrink:0;">${empInitials(e)}</div>
+              <span style="font-weight:600;color:var(--text);">${empName(e.id)}</span>
+            </div>
+          </td>
+          <td style="padding:11px 14px;color:var(--text3);font-size:0.82rem;">${e.role}</td>
+          <td style="padding:11px 14px;text-align:center;font-family:monospace;color:var(--text2);">${oreContr}H</td>
+          <td style="padding:11px 14px;text-align:center;">
+            <span class="badge badge-${otDip>0?'blue':''}${otDip===0?'':'blue'}" style="${otDip===0?'color:var(--text3)':''}">
+              ${otDip>0?otDip+'H':'—'}
+            </span>
+          </td>
+          <td style="padding:11px 14px;text-align:center;">
+            <span class="badge badge-yellow">${ferDip>0?ferDip+'GG':'—'}</span>
+          </td>
+          <td style="padding:11px 14px;text-align:center;">
+            <span class="badge badge-red" style="${permDip===0?'color:var(--text3)':''}">${permDip>0?permDip+'GG':'—'}</span>
+          </td>
+          <td style="padding:11px 14px;text-align:center;font-family:monospace;color:var(--accent4);font-weight:600;">${maturato}GG</td>
+          <td style="padding:11px 14px;text-align:center;font-family:monospace;font-weight:700;color:${residuo<3?'var(--danger)':'var(--accent3)'};">${residuo}GG</td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>
+    </div>
+    <div style="margin-top:14px;padding:12px 16px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);font-size:0.8rem;color:var(--text3);display:flex;gap:20px;flex-wrap:wrap;">
+      <span>📅 PERIODO DI RIFERIMENTO: <strong style="color:var(--text)">${prevLabel.toUpperCase()}</strong></span>
+      <span>📆 GIORNI LAVORATIVI: <strong style="color:var(--text)">${wd}</strong></span>
+      <span>⏱ TOT. STRAORDINARI MESE: <strong style="color:var(--accent3)">${totOT}H</strong></span>
+      <span>🌴 TOT. FERIE MESE: <strong style="color:var(--accent4)">${totFer}GG</strong></span>
+    </div>`;
+}
+
+function renderDASHBOARDEmployee() {
+  const e = employees.find(emp=>emp.id===currentUser.empId);
+  if(!e) return;
+  const now = new Date();
+  const prevYear  = now.getMonth()===0 ? now.getFullYear()-1 : now.getFullYear();
+  const prevMonth = now.getMonth()===0 ? 11 : now.getMonth()-1;
+  const wd = workDaysInMonth(prevYear, prevMonth);
+  const prevLabel = `${MONTHS_IT[prevMonth]} ${prevYear}`;
+  const prevStr = `${String(prevYear)}-${String(prevMonth+1).padStart(2,'0')}`;
+
+  const ore = Math.round(e.hours/5*wd);
+  const otMese = overtimes.filter(o=>o.empId===e.id && o.date && o.date.startsWith(prevStr));
+  const ot = otMese.reduce((a,b)=>a+b.hours,0);
+  const maturato = calcolaFerieMaturate(e);
+  const goduto = countLeave(e.id);
+  const residuo = Math.round((maturato-goduto)*100)/100;
+  const ferMese = leaves.filter(l=>l.empId===e.id && l.from && l.from.startsWith(prevStr) && (l.type==='Ferie'||l.type==='FERIE')).reduce((a,b)=>a+b.days,0);
+
+  document.getElementById('dash-date-sub').textContent=`I TUOI DATI — ${prevLabel.toUpperCase()}`;
+  document.getElementById('st-dip').textContent=e.hours+'H';
+  document.getElementById('st-ore').textContent=ore+'H';
+  document.getElementById('st-str').textContent=ot+'H';
+  document.getElementById('st-fer').textContent=residuo+'GG';
+
+  document.getElementById('dash-emp-list').innerHTML=`
+    <div class="emp-row">
+      <div class="avatar" style="background:${COLORS[e.color]}22;color:${COLORS[e.color]};width:48px;height:48px;font-size:1.1rem">${empInitials(e)}</div>
+      <div class="emp-info">
+        <div class="emp-name" style="font-size:1.1rem">${empName(e.id)}</div>
+        <div class="emp-role">${e.role} · ${e.hours}H/SETT · ${Math.round(e.hours/38*100)}% ${e.hours>=38?'FULL-TIME':'PART-TIME'}</div>
+      </div>
+    </div>
+    <div style="margin-top:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">ORE CONTRATTO — ${prevLabel.toUpperCase()}</div>
+        <div style="font-size:1.8rem;font-family:serif;color:var(--accent);margin-top:4px;">${ore}H</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">STRAORDINARI — ${prevLabel.toUpperCase()}</div>
+        <div style="font-size:1.8rem;font-family:serif;color:${ot>0?'var(--accent3)':'var(--text3)'};margin-top:4px;">${ot>0?ot+'H':'—'}</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">FERIE USATE — ${prevLabel.toUpperCase()}</div>
+        <div style="font-size:1.8rem;font-family:serif;color:var(--accent4);margin-top:4px;">${ferMese>0?ferMese+'GG':'—'}</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:0.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-family:monospace;">FERIE RESIDUE AD OGGI</div>
+        <div style="font-size:1.8rem;font-family:serif;color:${residuo<3?'var(--danger)':'var(--accent3)'};margin-top:4px;">${residuo}GG</div>
+      </div>
+    </div>
+    <div style="margin-top:12px;padding:10px 14px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);font-size:0.78rem;color:var(--text3);">
+      📅 PERIODO DI RIFERIMENTO: <strong style="color:var(--text)">${prevLabel.toUpperCase()}</strong> · 
+      FERIE MATURATE AD OGGI: <strong style="color:var(--accent4)">${maturato}GG</strong> · 
+      RESIDUO AP: <strong style="color:var(--accent)">${e.residuoAP||0}GG</strong>
+    </div>`;
+}
+
+function renderReport() {
+  const now = new Date();
+  // Mese precedente (come la dashboard)
+  const prevYear  = now.getMonth()===0 ? now.getFullYear()-1 : now.getFullYear();
+  const prevMonth = now.getMonth()===0 ? 11 : now.getMonth()-1;
+  const wd = workDaysInMonth(prevYear, prevMonth);
+  const prevStr = `${String(prevYear)}-${String(prevMonth+1).padStart(2,'0')}`;
+  const prevLabel = `${MONTHS_IT[prevMonth]} ${prevYear}`;
+
+  // Calcoli generali
+  const otApprovati = overtimes.filter(o=>(o.status==='Approvato'||o.status==='APPROVATO') && o.date && o.date.startsWith(prevStr));
+  const totOT = otApprovati.reduce((a,b)=>a+b.hours,0);
+  const ferMese = leaves.filter(l=>(l.type==='Ferie'||l.type==='FERIE') && l.from && l.from.startsWith(prevStr));
+  const totFer = ferMese.reduce((a,b)=>a+b.days,0);
+  const permMese = leaves.filter(l=>['Permesso','PERMESSO','Malattia','MALATTIA'].includes(l.type) && l.from && l.from.startsWith(prevStr));
+  const totPerm = permMese.reduce((a,b)=>a+b.days,0);
+  const rolApprovati = rolRequests.filter(r=>r.stato==='APPROVATO');
+  const totROL = rolApprovati.reduce((a,b)=>a+b.ore,0);
+  const richiestePendenti = [...overtimes,...leaves,...rolRequests].filter(x=>(x.status==='In attesa'||x.stato==='IN ATTESA')).length;
+  const totOreContratto = employees.reduce((a,e)=>a+Math.round(e.hours/5*wd),0);
+
+  document.getElementById('report-content').innerHTML=`
+
+    <!-- RIEPILOGO GENERALE -->
+    <div class="card">
+      <div class="card-title">📊 RIEPILOGO GENERALE — ${prevLabel.toUpperCase()}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;">
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">DIPENDENTI ATTIVI</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent)">${employees.length}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">GIORNI LAVORATIVI</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--text)">${wd}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">ORE TOTALI CONTRATTO</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent)">${totOreContratto}H</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">STRAORDINARI APPROVATI</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent3)">${totOT}H</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">FERIE GODUTE NEL MESE</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent4)">${totFer}GG</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">PERMESSI NEL MESE</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent2)">${totPerm}GG</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">ROL GODUTO (ANNO)</div>
+          <div style="font-size:1.8rem;font-family:serif;color:var(--accent3)">${totROL}H</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+          <div style="font-size:0.72rem;color:var(--text3);font-family:monospace;text-transform:uppercase;margin-bottom:6px;">RICHIESTE IN ATTESA</div>
+          <div style="font-size:1.8rem;font-family:serif;color:${richiestePendenti>0?'var(--accent4)':'var(--accent3)'}">${richiestePendenti}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETTAGLIO PER DIPENDENTE -->
+    <div class="card">
+      <div class="card-title">👥 DETTAGLIO PER DIPENDENTE — ${prevLabel.toUpperCase()}</div>
+
+      <!-- SEZIONE FERIE -->
+      <div style="font-size:0.75rem;font-family:monospace;color:var(--accent4);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;margin-top:4px;">🌴 FERIE</div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--border);margin-bottom:20px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.88rem;min-width:500px;">
+          <thead><tr style="background:var(--surface2);">
+            <th style="padding:10px 14px;text-align:left;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap;">DIPENDENTE</th>
+            <th style="padding:10px 14px;text-align:left;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap;">RUOLO</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent4);border-bottom:1px solid var(--border);white-space:nowrap;">MATURATE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent2);border-bottom:1px solid var(--border);white-space:nowrap;">GODUTE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent3);border-bottom:1px solid var(--border);white-space:nowrap;">RESIDUE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent);border-bottom:1px solid var(--border);white-space:nowrap;">RESIDUO AP</th>
+          </tr></thead>
+          <tbody>${employees.map(e=>{
+            const maturato=calcolaFerieMaturate(e);
+            const goduto=countLeave(e.id);
+            const residuo=Math.round((maturato-goduto)*100)/100;
+            return `<tr style="border-bottom:1px solid var(--border);">
+              <td style="padding:10px 14px;"><div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:8px;height:8px;border-radius:50%;background:${COLORS[e.color]};flex-shrink:0;"></div>
+                <span style="font-weight:600;color:var(--text);">${empName(e.id)}</span>
+              </div></td>
+              <td style="padding:10px 14px;color:var(--text3);font-size:0.82rem;">${e.role}</td>
+              <td style="padding:10px 14px;text-align:center;font-family:monospace;color:var(--accent4);font-weight:600;">${maturato}GG</td>
+              <td style="padding:10px 14px;text-align:center;"><span class="badge badge-yellow">${goduto>0?goduto+'GG':'—'}</span></td>
+              <td style="padding:10px 14px;text-align:center;"><span class="badge ${residuo<3?'badge-red':'badge-green'}">${residuo}GG</span></td>
+              <td style="padding:10px 14px;text-align:center;font-family:monospace;color:var(--accent);">${e.residuoAP||0}GG</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+
+      <!-- SEZIONE ORE (CONTRATTO, STRAORDINARI, ROL) -->
+      <div style="font-size:0.75rem;font-family:monospace;color:var(--accent3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">⏱ ORE DI LAVORO E PERMESSI</div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;font-size:0.88rem;min-width:500px;">
+          <thead><tr style="background:var(--surface2);">
+            <th style="padding:10px 14px;text-align:left;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap;">DIPENDENTE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap;">H/SETT</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent);border-bottom:1px solid var(--border);white-space:nowrap;">ORE MESE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent3);border-bottom:1px solid var(--border);white-space:nowrap;">STRAORD.</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent4);border-bottom:1px solid var(--border);white-space:nowrap;">ROL TOTALE</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent2);border-bottom:1px solid var(--border);white-space:nowrap;">ROL GODUTO</th>
+            <th style="padding:10px 14px;text-align:center;font-family:monospace;font-size:0.68rem;letter-spacing:1px;color:var(--accent3);border-bottom:1px solid var(--border);white-space:nowrap;">ROL RESIDUO</th>
+          </tr></thead>
+          <tbody>${employees.map(e=>{
+            const ore=Math.round(e.hours/5*wd);
+            const ot=otApprovati.filter(o=>o.empId===e.id).reduce((a,b)=>a+b.hours,0);
+            const rolTot=calcROLAnnue(e);
+            const rolGod=countROLGoduto(e.id);
+            const rolRes=Math.round((rolTot-rolGod)*10)/10;
+            return `<tr style="border-bottom:1px solid var(--border);">
+              <td style="padding:10px 14px;"><div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:8px;height:8px;border-radius:50%;background:${COLORS[e.color]};flex-shrink:0;"></div>
+                <span style="font-weight:600;color:var(--text);">${empName(e.id)}</span>
+              </div></td>
+              <td style="padding:10px 14px;text-align:center;">${e.hours}H</td>
+              <td style="padding:10px 14px;text-align:center;font-family:monospace;color:var(--accent);font-weight:600;">${ore}H</td>
+              <td style="padding:10px 14px;text-align:center;"><span class="badge badge-${ot>0?'blue':''}" style="${ot===0?'color:var(--text3)':''}">${ot>0?ot+'H':'—'}</span></td>
+              <td style="padding:10px 14px;text-align:center;font-family:monospace;color:var(--accent4);font-weight:600;">${rolTot}H</td>
+              <td style="padding:10px 14px;text-align:center;"><span class="badge badge-${rolGod>0?'blue':''}" style="${rolGod===0?'color:var(--text3)':''}">${rolGod>0?rolGod+'H':'—'}</span></td>
+              <td style="padding:10px 14px;text-align:center;"><span class="badge ${rolRes<1?'badge-red':'badge-green'}">${rolRes}H</span></td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- FERIE: RICHIESTE IN ATTESA -->
+    ${[...overtimes,...leaves,...rolRequests].filter(x=>x.status==='In attesa'||x.stato==='IN ATTESA').length > 0 ? `
+    <div class="card">
+      <div class="card-title">⏳ RICHIESTE IN ATTESA DI APPROVAZIONE</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>DIPENDENTE</th><th>TIPO</th><th>DATA/PERIODO</th><th>QUANTITÀ</th></tr></thead>
+        <tbody>
+          ${overtimes.filter(o=>o.status==='In attesa').map(o=>`
+            <tr><td><span class="name">${empName(o.empId)}</span></td>
+            <td><span class="badge badge-blue">STRAORDINARIO</span></td>
+            <td>${o.date}</td><td>${o.hours}H</td></tr>`).join('')}
+          ${leaves.filter(l=>l.status==='In attesa').map(l=>`
+            <tr><td><span class="name">${empName(l.empId)}</span></td>
+            <td><span class="badge badge-yellow">${l.type.toUpperCase()}</span></td>
+            <td>${l.from} → ${l.to}</td><td>${l.days}GG</td></tr>`).join('')}
+          ${rolRequests.filter(r=>r.stato==='IN ATTESA').map(r=>`
+            <tr><td><span class="name">${empName(r.empId)}</span></td>
+            <td><span class="badge badge-green">PERMESSO ROL</span></td>
+            <td>${r.data}</td><td>${r.tipo==='GIORNO'?'1GG':r.ore+'H'}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>` : ''}
+
+    <!-- PIANO FERIE ANNO -->
+    ${pianoFerie.length > 0 ? `
+    <div class="card">
+      <div class="card-title">📆 PIANO ANNUALE FERIE — PERIODI PIANIFICATI</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>DIPENDENTE</th><th>DAL</th><th>AL</th><th>GIORNI</th><th>NOTE</th></tr></thead>
+        <tbody>${pianoFerie.map(p=>`
+          <tr><td><span class="name">${empName(p.empId)}</span></td>
+          <td>${p.from}</td><td>${p.to}</td>
+          <td><span class="badge badge-yellow">${businessDays(p.from,p.to)}GG</span></td>
+          <td style="color:var(--text3);">${p.note||'—'}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>` : ''}
+
+    <div style="text-align:center;padding:16px;color:var(--text3);font-size:0.78rem;font-family:monospace;">
+      REPORT GENERATO IL ${new Date().toLocaleDateString('it-IT')} — PERIODO DI RIFERIMENTO: ${prevLabel.toUpperCase()}
+    </div>`;
+}
+function printReport(){ renderReport(); window.print(); }
+
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('login-screen').style.display!=='none') doLogin(); });
+
+// ===== STRUTTURE TURNI =====
+
+const strutturaState = {};
+
+// Dipendenti per struttura - letti dall'anagrafica
+// Fallback hardcoded per Mantovani e Casa Riposo
+function getStrutturaIds(sid) {
+  const NO = [10,11];
+  const lista = employees && employees.length > 0 ? employees : DEFAULT_EMPLOYEES;
+  const daAnagrafica = lista
+    .filter(function(e){ return !NO.includes(e.id) && (e.sedi||[]).includes(sid); })
+    .map(function(e){ return e.id; });
+  if(daAnagrafica.length > 0) return daAnagrafica;
+  // Fallback hardcoded
+  const fallback = {'ca-mantovani':[1,2,3,4,5,6],'casa-riposo':[7,8,9],'ca-palazzo':[],'diurno':[]};
+  return fallback[sid] || [];
+}
+// Compatibilità
+const STRUTTURA_DEPS = {
+  get: function(sid){ return getStrutturaIds(sid); }
+};
+
+let currentSid = null;
+let currentDs  = null;
+let currentDn  = null;
+
+function initStruttura(sid) {
+  const now = new Date();
+  if(!strutturaState[sid]) {
+    strutturaState[sid] = { year: now.getFullYear(), month: now.getMonth() };
+  }
+  disegnaCalendario(sid);
+}
+
+function changeMonthStruttura(sid, delta) {
+  if(!strutturaState[sid]) initStruttura(sid);
+  strutturaState[sid].month += delta;
+  if(strutturaState[sid].month < 0)  { strutturaState[sid].month = 11; strutturaState[sid].year--; }
+  if(strutturaState[sid].month > 11) { strutturaState[sid].month = 0;  strutturaState[sid].year++; }
+  disegnaCalendario(sid);
+}
+
+function disegnaCalendario(sid) {
+  if(!strutturaState[sid]) return;
+  const year  = strutturaState[sid].year;
+  const month = strutturaState[sid].month;
+
+  const lbl  = document.getElementById('cal-month-' + sid);
+  const head = document.getElementById('head-' + sid);
+  const body = document.getElementById('body-' + sid);
+  if(!head || !body) return;
+  if(lbl) lbl.textContent = MONTHS_IT[month] + ' ' + year;
+
+  head.innerHTML = DAYS_IT.map(function(d){ return '<div class="cal-day-name">'+d+'</div>'; }).join('');
+  body.innerHTML = '';
+
+  // Dipendenti di questa struttura
+  const ids = getStrutturaIds(sid);
+  const emps = DEFAULT_EMPLOYEES.filter(function(e){ return ids.includes(e.id); });
+  const ORDINE = ['X','M','P','N','A','B','R'];
+  const oggi = new Date().toISOString().split('T')[0];
+  const isAdmin = currentUser && currentUser.type === 'admin';
+
+  // Giorni vuoti prima del primo
+  const primoGiorno = (new Date(year, month, 1).getDay() + 6) % 7;
+  for(let i = 0; i < primoGiorno; i++) {
+    const v = document.createElement('div');
+    v.className = 'cal-day empty';
+    body.appendChild(v);
+  }
+
+  const giorni = new Date(year, month+1, 0).getDate();
+  for(let d = 1; d <= giorni; d++) {
+    const dt = new Date(year, month, d);
+    const ds = year+'-'+String(month+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+
+    const dayDiv = document.createElement('div');
+    dayDiv.className = 'cal-day'+(ds===oggi?' today':'')+(dt.getDay()===0||dt.getDay()===6?' weekend':'');
+
+    const numDiv = document.createElement('div');
+    numDiv.className = 'day-num';
+    numDiv.textContent = d;
+    dayDiv.appendChild(numDiv);
+
+    // Mostra turni assegnati ordinati
+    const conTurno = emps
+      .map(function(e){ return {e:e, t:getShift(ds,e.id)}; })
+      .filter(function(x){ return x.t && x.t!=='S'; })
+      .sort(function(a,b){
+        return (ORDINE.indexOf(a.t)<0?99:ORDINE.indexOf(a.t)) -
+               (ORDINE.indexOf(b.t)<0?99:ORDINE.indexOf(b.t));
+      });
+
+    conTurno.forEach(function(x) {
+      const t = x.t;
+      const bg = t==='R'?'var(--surface3)':(SHIFT_BG[t]||'transparent');
+      const fg = t==='R'?'var(--text3)':(SHIFT_FG[t]||'var(--text2)');
+      const row = document.createElement('div');
+      row.className = 'cal-shift-row';
+      row.innerHTML = '<span class="cal-shift-badge" style="background:'+bg+';color:'+fg+'">'+(SHIFT_HOURS[t]||t)+'</span>'+
+                      '<span class="cal-shift-name" style="color:'+fg+'">'+x.e.name+'</span>';
+      dayDiv.appendChild(row);
+    });
+
+    // Click sul giorno (solo admin)
+    if(isAdmin) {
+      dayDiv.style.cursor = 'pointer';
+      dayDiv.addEventListener('click', (function(s,dateStr,dayNum){
+        return function(){ openDayPanelStruttura(s, dateStr, dayNum); };
+      })(sid, ds, d));
+    }
+
+    body.appendChild(dayDiv);
+  }
+}
+
+function openDayPanelStruttura(sid, ds, dn) {
+  currentSid = sid;
+  currentDs  = ds;
+  currentDn  = dn;
+
+  const dt = new Date(ds+'T12:00:00');
+  document.getElementById('struttura-day-title').textContent =
+    DAYS_IT[(dt.getDay()+6)%7] + ' ' + dn + ' ' + MONTHS_IT[dt.getMonth()] + ' ' + dt.getFullYear();
+
+  // Popola menu dipendenti della sede che NON hanno turno quel giorno
+  const empSel = document.getElementById('struttura-emp-sel');
+  const ids = getStrutturaIds(sid);
+  const emps = DEFAULT_EMPLOYEES.filter(function(e){
+    if(!ids.includes(e.id)) return false;
+    // Escludi chi ha già un turno assegnato quel giorno
+    const turnoEsistente = getShift(ds, e.id);
+    return !turnoEsistente || turnoEsistente === 'S';
+  });
+  if(emps.length === 0) {
+    empSel.innerHTML = '<option value="">— nessun dipendente disponibile —</option>';
+  } else {
+    empSel.innerHTML = emps.map(function(e){
+      return '<option value="'+e.id+'">'+e.name+' '+e.surname+'</option>';
+    }).join('');
+  }
+
+  // Mostra turni già assegnati
+  aggiornaRiepilogoStruttura(sid, ds);
+
+  openModal('modal-struttura-day');
+}
+
+function aggiornaRiepilogoStruttura(sid, ds) {
+  const el = document.getElementById('struttura-turni-esistenti');
+  if(!el) return;
+  const ids = getStrutturaIds(sid);
+  const emps = DEFAULT_EMPLOYEES.filter(function(e){ return ids.includes(e.id); });
+  const righe = emps.map(function(e){
+    const t = getShift(ds, e.id);
+    if(!t || t==='S') return '';
+    const fg = SHIFT_FG[t]||'var(--text2)';
+    return '<span style="margin-right:10px;color:'+fg+'">'+e.name+': <b>'+t+'</b></span>';
+  }).filter(Boolean).join('');
+  el.innerHTML = righe ? '<div style="margin-bottom:4px;color:var(--text3);">Già assegnati:</div>'+righe : '';
+}
+
+function salvaShiftStruttura() {
+  if(!currentSid || !currentDs) return;
+  const empId = +document.getElementById('struttura-emp-sel').value;
+  const tipo  = document.getElementById('struttura-turno-sel').value;
+  if(!empId) { notify('⚠ Seleziona un dipendente'); return; }
+  if(!tipo)  { notify('⚠ Seleziona un turno'); return; }
+
+  shifts[currentDs+':'+empId] = tipo;
+
+  // Notte → smontante automatico
+  if(tipo === 'N') {
+    const dt = new Date(currentDs+'T12:00:00');
+    dt.setDate(dt.getDate()+1);
+    const nxt = dt.toISOString().split('T')[0];
+    if(!shifts[nxt+':'+empId] || shifts[nxt+':'+empId]==='X') {
+      shifts[nxt+':'+empId] = 'X';
+    }
+  }
+
+  saveData();
+  disegnaCalendario(currentSid);
+  aggiornaRiepilogoStruttura(currentSid, currentDs);
+  notify('✅ TURNO SALVATO');
+}
+
+
+
+// Avvio: mostra solo login
+
+</script>
+</body>
+</html>
